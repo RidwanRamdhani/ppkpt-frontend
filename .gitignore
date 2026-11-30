@@ -46,3 +46,6 @@ next-env.d.ts
 .eslintcache
 .turbo
 .swc
+
+# backend
+/src/assets/backend/ppkpt-backend/
