@@ -11,7 +11,14 @@ export default function StaffLayout() {
     ? [['/satgas/dashboard', 'Dashboard'], ['/satgas/kasus', 'Daftar Kasus'], ['/satgas/input-manual', 'Input Manual']]
     : [['/pejabat/kasus', 'Daftar Kasus'], ['/pejabat/riwayat', 'Riwayat Keputusan'], ['/pejabat/dashboard', 'Dashboard']]
 
-  const signOut = () => { logout(); navigate('/login') }
+  const signOut = async () => {
+    try {
+      await logout()
+      navigate('/login')
+    } catch (error) {
+      navigate('/login', { state: { message: `Sesi lokal diakhiri, tetapi server gagal mencatat keluar: ${error.message}` } })
+    }
+  }
 
   return (
     <div className="staff-layout" style={{ minHeight: '100vh', display: 'grid', gridTemplateColumns: '220px 1fr' }}>

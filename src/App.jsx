@@ -15,10 +15,10 @@ import DashboardPage from './pages/satgas/DashboardPage'
 import CasesPage from './pages/satgas/CasesPage'
 import ManualEntryPage from './pages/satgas/ManualEntryPage'
 import CaseDetailPage from './features/case-detail/CaseDetailPage'
-
-function StaffPage({ title }) {
-  return <div className="card" style={{ padding: 28 }}><h1 style={{ fontSize: 28, margin: '0 0 8px' }}>{title}</h1><p style={{ color: 'var(--muted)' }}>Implementasi halaman pada fase berikutnya.</p></div>
-}
+import OfficialCasesPage from './pages/pejabat/OfficialCasesPage'
+import RecommendationPage from './pages/pejabat/RecommendationPage'
+import OfficialDashboardPage from './pages/pejabat/OfficialDashboardPage'
+import DecisionHistoryPage from './pages/pejabat/DecisionHistoryPage'
 
 export default function App() {
   return (
@@ -42,10 +42,10 @@ export default function App() {
       </Route>
 
       <Route element={<ProtectedRoute allowedRoles={[ROLES.PEJABAT]}><StaffLayout /></ProtectedRoute>}>
-        <Route path="/pejabat/kasus" element={<StaffPage title="Daftar Kasus Pejabat" />} />
-        <Route path="/pejabat/kasus/:id" element={<StaffPage title="Rekomendasi Kasus" />} />
-        <Route path="/pejabat/dashboard" element={<StaffPage title="Dashboard Pejabat" />} />
-        <Route path="/pejabat/riwayat" element={<StaffPage title="Riwayat Keputusan" />} />
+        <Route path="/pejabat/kasus" element={<OfficialCasesPage />} />
+        <Route path="/pejabat/kasus/:id" element={<RecommendationPage />} />
+        <Route path="/pejabat/dashboard" element={<OfficialDashboardPage />} />
+        <Route path="/pejabat/riwayat" element={<DecisionHistoryPage />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

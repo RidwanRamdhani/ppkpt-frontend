@@ -42,7 +42,7 @@ export default function DashboardPage() {
         const [summaryData, distributionData, caseData] = await Promise.all([
           getDashboardSummary(),
           getDashboardDistribution(),
-          getCases({ page: 1, pageSize: 15 }),
+          getCases({ page: 1, pageSize: 15, needsAction: true }),
         ])
         if (!active) return
         setSummary(summaryData)
@@ -63,7 +63,7 @@ export default function DashboardPage() {
     setError('')
     try {
       await takeCase(id)
-      const { items } = await getCases({ page: 1, pageSize: 15 })
+      const { items } = await getCases({ page: 1, pageSize: 15, needsAction: true })
       setUrgent(items.filter((item) => item.status === 'DILAPORKAN' || (item.daysLeft != null && item.daysLeft <= 2)).slice(0, 5))
     } catch {
       setError('Kasus tidak dapat diambil. Silakan coba kembali.')
@@ -75,7 +75,7 @@ export default function DashboardPage() {
 
   return <div style={{ display: 'grid', gap: 20 }}>
     <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-      <div><h1 style={{ fontSize: 28, margin: 0 }}>Dashboard</h1><p style={{ color: 'var(--muted)', marginTop: 4 }}>Ringkasan kasus tahun 2026 (data dummy)</p></div>
+      <div><h1 style={{ fontSize: 28, margin: 0 }}>Dashboard</h1><p style={{ color: 'var(--muted)', marginTop: 4 }}>Ringkasan kasus tahun berjalan</p></div>
       <Link to="/satgas/input-manual" className="btn btn-primary" style={{ textDecoration: 'none' }}>+ Input Manual</Link>
     </header>
 
@@ -85,9 +85,9 @@ export default function DashboardPage() {
 
     <div className="satgas-dashboard-grid">
       <section className="card" style={{ padding: 20 }}>
-        <h2 style={{ fontSize: 16, margin: '0 0 18px' }}>Kasus masuk per bulan (2026)</h2>
+        <h2 style={{ fontSize: 16, margin: '0 0 18px' }}>Kasus masuk per bulan</h2>
         <div style={{ minHeight: 160, display: 'flex', alignItems: 'end', justifyContent: 'space-around', gap: 8, borderBottom: '1px solid var(--border)', padding: '12px 0' }}>
-          {(distribution?.monthly || []).map((count, index) => <div key={index} style={{ flex: 1, maxWidth: 42, textAlign: 'center', fontSize: 11, color: 'var(--muted)' }}><b style={{ display: 'block', color: 'var(--text)', marginBottom: 4 }}>{count}</b><div style={{ height: `${Math.max(count * 13, 12)}px`, background: index === 9 ? 'var(--accent)' : '#dedbd9', borderRadius: '6px 6px 0 0' }} /><span>{['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt'][index]}</span></div>)}
+          {(distribution?.monthly || []).map((count, index) => <div key={index} style={{ flex: 1, maxWidth: 42, textAlign: 'center', fontSize: 11, color: 'var(--muted)' }}><b style={{ display: 'block', color: 'var(--text)', marginBottom: 4 }}>{count}</b><div style={{ height: `${Math.max(count * 13, 12)}px`, background: index === new Date().getMonth() ? 'var(--accent)' : '#dedbd9', borderRadius: '6px 6px 0 0' }} /><span>{['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][index]}</span></div>)}
         </div>
       </section>
       <Bars title="Status kasus" items={distribution?.status || []} color="#57534e" />

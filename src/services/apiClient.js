@@ -1,16 +1,22 @@
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
 
 export async function apiRequest(path, options = {}) {
+  const headers = new Headers(options.headers)
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData
+  if (options.body != null && !isFormData && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
+
   const response = await fetch(`${BASE_URL}${path}`, {
     ...options,
     credentials: 'include',
-    headers: options.body instanceof FormData
-      ? options.headers
-      : { 'Content-Type': 'application/json', ...options.headers },
+    headers,
   })
 
   let payload = null
-  try { payload = await response.json() } catch { payload = null }
+  if (response.status !== 204) {
+    try { payload = await response.json() } catch { payload = null }
+  }
 
   if (!response.ok) {
     const error = new Error(payload?.message || 'Terjadi kesalahan pada sistem')

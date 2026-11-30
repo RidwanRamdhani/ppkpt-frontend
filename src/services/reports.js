@@ -1,16 +1,97 @@
 import { apiRequest } from './apiClient'
 import { mockResponse } from './mock'
 const useMock = import.meta.env.VITE_USE_MOCK !== 'false'
+const violenceCodes = {
+  Fisik: 'FISIK',
+  Psikis: 'PSIKIS',
+  Perundungan: 'PERUNDUNGAN',
+  Seksual: 'SEKSUAL',
+  'Diskriminasi dan intoleransi': 'DISKRIMINASI_INTOLERANSI',
+  'Kebijakan yang mengandung kekerasan': 'KEBIJAKAN_KEKERASAN',
+}
+const categoryCodes = {
+  Mahasiswa: 'MAHASISWA',
+  Dosen: 'DOSEN',
+  'Tenaga kependidikan': 'TENAGA_KEPENDIDIKAN',
+  Lainnya: 'LAINNYA',
+}
+const genderCodes = { Perempuan: 'PEREMPUAN', 'Laki-laki': 'LAKI_LAKI', Lainnya: 'LAINNYA' }
+
+function mapPerson(person = {}) {
+  return {
+    name: person.name || '',
+    gender: genderCodes[person.gender] || person.gender || '',
+    category: categoryCodes[person.status] || person.status || '',
+    id_number: person.identity || '',
+    institution: person.campus || '',
+    faculty: person.faculty || '',
+    program: person.program || '',
+    contact: person.contact || '',
+    relation_to_other: person.relation || '',
+  }
+}
+
+function mapPortalReport(data) {
+  return {
+    reporter: {
+      ...mapPerson(data.reporter),
+      age: data.reporter.age ? Number(data.reporter.age) : null,
+      phone: data.reporter.whatsapp || '',
+      email: data.reporter.email || '',
+    },
+    reporter_is_victim: Boolean(data.reporterIsVictim),
+    victim: data.reporterIsVictim ? null : mapPerson(data.victim),
+    accused: (data.parties || []).map(mapPerson),
+    incidents: (data.incidents || []).map((incident) => ({
+      date_start: incident.dateStart,
+      date_end: incident.dateEnd || '',
+      location: incident.location,
+      description: incident.description,
+    })),
+    violation_types: (data.violationTypes || []).map((value) => violenceCodes[value] || value),
+    chronology: data.evidence.chronology || '',
+    additional_description: data.evidence.additionalDescription || '',
+    reported_elsewhere: Boolean(data.evidence.reportedElsewhere),
+    reported_to: data.evidence.reportedTo || '',
+    efforts_made: data.evidence.effortsMade || '',
+    expectation: data.evidence.expectation || '',
+    consent: Boolean(data.consent),
+    consent_text_version: data.consentVersion || '1.0',
+  }
+}
+
+function mapStatus(result) {
+  const deadlineLabel = result.deadline
+    ? result.deadline.days_left < 0
+      ? `Lewat ${Math.abs(result.deadline.days_left)} hari`
+      : `Sisa ${result.deadline.days_left} hari`
+    : 'Tidak ada tenggat aktif'
+  return {
+    caseNumber: result.case_number?.trim(),
+    stage: result.stage,
+    status: result.status,
+    statusLabel: result.status_label,
+    deadline: result.deadline || null,
+    deadlineLabel,
+    noteForReporter: result.note_for_reporter || '',
+    canComplete: Boolean(result.can_complete),
+  }
+}
 
 export async function createReport(formData) {
   if (useMock) return mockResponse({ caseNumber: '20481735', pin: '493027' }, 500)
-  return apiRequest('/api/reports', { method: 'POST', body: formData })
+  const payload = JSON.parse(formData.get('data'))
+  const request = new FormData()
+  request.append('payload', JSON.stringify(mapPortalReport(payload)))
+  for (const file of formData.getAll('evidences')) request.append('evidences', file)
+  const result = await apiRequest('/api/reports', { method: 'POST', body: request })
+  return { caseNumber: result.case_number?.trim(), pin: result.pin }
 }
 export async function getReportStatus(ticket, pin) {
   if (useMock) return mockResponse({ caseNumber: ticket, status: 'PEMERIKSAAN', deadlineLabel: 'Sisa 7 hari' }, 450)
-  return apiRequest('/api/status', { method: 'POST', body: JSON.stringify({ ticket, pin }) })
+  return mapStatus(await apiRequest('/api/status', { method: 'POST', body: JSON.stringify({ case_number: ticket, pin }) }))
 }
 export async function completeReport(ticket, payload) {
   if (useMock) return mockResponse({ ok: true }, 400)
-  return apiRequest(`/api/reports/${ticket}/complete`, { method: 'PUT', body: payload instanceof FormData ? payload : JSON.stringify(payload) })
+  return apiRequest(`/api/reports/${ticket}/complete`, { method: 'PUT', body: payload })
 }

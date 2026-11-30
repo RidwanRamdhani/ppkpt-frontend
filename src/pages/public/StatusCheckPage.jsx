@@ -18,7 +18,7 @@ export default function StatusCheckPage() {
     if (!/^\d{6}$/.test(pin)) { setError('PIN harus terdiri dari 6 digit angka'); return }
     setLoading(true)
     try { const result = await getReportStatus(ticket, pin); navigate('/status', { state: result }) }
-    catch (err) { setError(err.status === 423 ? 'PIN dikunci sementara. Tunggu hingga waktu penguncian berakhir.' : err.status === 401 ? 'Kode tiket atau PIN salah.' : 'Gagal memeriksa status laporan.') }
+    catch (err) { setError(err.status === 423 ? 'PIN dikunci sementara. Tunggu hingga waktu penguncian berakhir.' : err.status === 429 ? 'Terlalu banyak percobaan. Coba lagi setelah beberapa saat.' : err.status === 401 ? 'Kode tiket atau PIN salah.' : err.message || 'Gagal memeriksa status laporan.') }
     finally { setLoading(false) }
   }
 
