@@ -19,8 +19,12 @@ export async function apiRequest(path, options = {}) {
   }
 
   if (!response.ok) {
-    const error = new Error(payload?.message || 'Terjadi kesalahan pada sistem')
+    // Backend mengirim {"error":{"code","message","fields"}}.
+    const detail = payload?.error ?? payload
+    const error = new Error(detail?.message || 'Terjadi kesalahan pada sistem')
     error.status = response.status
+    error.code = detail?.code
+    error.fields = detail?.fields || null
     error.payload = payload
     throw error
   }

@@ -31,14 +31,26 @@ function mapPerson(person = {}) {
   }
 }
 
+// ReporterInput di backend tidak mengenal contact/relation_to_other
+// (backend menolak field tak dikenal), jadi pelapor dipetakan terpisah.
+function mapReporter(person = {}) {
+  return {
+    name: person.name || '',
+    age: person.age ? Number(person.age) : null,
+    gender: genderCodes[person.gender] || person.gender || '',
+    category: categoryCodes[person.status] || person.status || '',
+    id_number: person.identity || '',
+    institution: person.campus || '',
+    faculty: person.faculty || '',
+    program: person.program || '',
+    phone: person.whatsapp || '',
+    email: person.email || '',
+  }
+}
+
 function mapPortalReport(data) {
   return {
-    reporter: {
-      ...mapPerson(data.reporter),
-      age: data.reporter.age ? Number(data.reporter.age) : null,
-      phone: data.reporter.whatsapp || '',
-      email: data.reporter.email || '',
-    },
+    reporter: mapReporter(data.reporter),
     reporter_is_victim: Boolean(data.reporterIsVictim),
     victim: data.reporterIsVictim ? null : mapPerson(data.victim),
     accused: (data.parties || []).map(mapPerson),
@@ -78,17 +90,31 @@ function mapStatus(result) {
   }
 }
 
-export async function createReport(formData) {
+export async function createReport(formData, captchaToken) {
   if (useMock) return mockResponse({ caseNumber: '20481735', pin: '493027' }, 500)
   const payload = JSON.parse(formData.get('data'))
   const request = new FormData()
   request.append('payload', JSON.stringify(mapPortalReport(payload)))
   for (const file of formData.getAll('evidences')) request.append('evidences', file)
-  const result = await apiRequest('/api/reports', { method: 'POST', body: request })
+  const result = await apiRequest('/api/reports', {
+    method: 'POST',
+    body: request,
+    headers: captchaToken ? { 'X-Captcha-Token': captchaToken } : undefined,
+  })
   return { caseNumber: result.case_number?.trim(), pin: result.pin }
 }
 export async function getReportStatus(ticket, pin) {
-  if (useMock) return mockResponse({ caseNumber: ticket, status: 'PEMERIKSAAN', deadlineLabel: 'Sisa 7 hari' }, 450)
+  if (useMock) {
+    return mockResponse({
+      caseNumber: ticket,
+      status: 'PEMERIKSAAN',
+      stage: 4,
+      deadline: {
+        due_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+        days_left: 7,
+      },
+    }, 450)
+  }
   return mapStatus(await apiRequest('/api/status', { method: 'POST', body: JSON.stringify({ case_number: ticket, pin }) }))
 }
 export async function completeReport(ticket, payload) {

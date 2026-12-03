@@ -4,6 +4,7 @@ import Button from '../../components/ui/Button'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { getCases, takeCase } from '../../services/cases'
 import { getDashboardDistribution, getDashboardSummary } from '../../services/dashboard'
+import { getDaysLeft, useDeadlineCountdown } from '../../utils/deadline'
 
 const cards = [
   ['total', 'Total kasus'],
@@ -12,6 +13,17 @@ const cards = [
   ['nearDeadline', 'Mendekati batas'],
   ['overdue', 'Melewati batas'],
 ]
+
+function DeadlineCell({ deadline }) {
+  const { label } = useDeadlineCountdown(deadline?.due_at)
+  return <td>{deadline?.due_at ? label : '—'}</td>
+}
+
+function needsUrgent(item) {
+  if (item.status === 'DILAPORKAN') return true
+  const daysLeft = getDaysLeft(item.deadline?.due_at)
+  return daysLeft != null && daysLeft <= 2
+}
 
 function Bars({ title, items, color = 'var(--accent)' }) {
   const max = Math.max(...items.map((item) => item.count), 1)
@@ -47,7 +59,7 @@ export default function DashboardPage() {
         if (!active) return
         setSummary(summaryData)
         setDistribution(distributionData)
-        setUrgent(caseData.items.filter((item) => item.status === 'DILAPORKAN' || (item.daysLeft != null && item.daysLeft <= 2)).slice(0, 5))
+        setUrgent(caseData.items.filter(needsUrgent).slice(0, 5))
       } catch {
         if (active) setError('Data dashboard gagal dimuat. Silakan coba kembali.')
       } finally {
@@ -64,7 +76,7 @@ export default function DashboardPage() {
     try {
       await takeCase(id)
       const { items } = await getCases({ page: 1, pageSize: 15, needsAction: true })
-      setUrgent(items.filter((item) => item.status === 'DILAPORKAN' || (item.daysLeft != null && item.daysLeft <= 2)).slice(0, 5))
+      setUrgent(items.filter(needsUrgent).slice(0, 5))
     } catch {
       setError('Kasus tidak dapat diambil. Silakan coba kembali.')
     } finally { setBusyId('') }
@@ -97,7 +109,7 @@ export default function DashboardPage() {
 
     <section className="card" style={{ padding: 20 }}>
       <h2 style={{ fontSize: 16, margin: '0 0 16px' }}>Perlu tindakan segera</h2>
-      {urgent.length === 0 ? <p style={{ color: 'var(--muted)' }}>Tidak ada kasus yang memerlukan tindakan segera.</p> : <div className="table-scroll"><table className="data-table"><thead><tr><th>Kode tiket</th><th>Status</th><th>Batas waktu</th><th>Penanggung jawab</th><th>Aksi</th></tr></thead><tbody>{urgent.map((item) => <tr key={item.id}><td>{item.caseNumber}</td><td><StatusBadge status={item.status} /></td><td>{item.daysLeft == null ? '—' : item.daysLeft < 0 ? `Lewat ${Math.abs(item.daysLeft)} hari` : `Sisa ${item.daysLeft} hari`}</td><td>{item.assignedTo || 'Belum ada'}</td><td>{!item.assignedTo ? <Button disabled={busyId === item.id} onClick={() => assignCase(item.id)}>{busyId === item.id ? 'Memproses...' : 'Ambil Kasus'}</Button> : <Link className="btn btn-outline" style={{ textDecoration: 'none' }} to={`/satgas/kasus/${item.id}`}>Buka</Link>}</td></tr>)}</tbody></table></div>}
+      {urgent.length === 0 ? <p style={{ color: 'var(--muted)' }}>Tidak ada kasus yang memerlukan tindakan segera.</p> : <div className="table-scroll"><table className="data-table"><thead><tr><th>Kode tiket</th><th>Status</th><th>Batas waktu</th><th>Penanggung jawab</th><th>Aksi</th></tr></thead><tbody>{urgent.map((item) => <tr key={item.id}><td>{item.caseNumber}</td><td><StatusBadge status={item.status} /></td><DeadlineCell deadline={item.deadline} /><td>{item.assignedTo || 'Belum ada'}</td><td>{!item.assignedTo ? <Button disabled={busyId === item.id} onClick={() => assignCase(item.id)}>{busyId === item.id ? 'Memproses...' : 'Ambil Kasus'}</Button> : <Link className="btn btn-outline" style={{ textDecoration: 'none' }} to={`/satgas/kasus/${item.id}`}>Buka</Link>}</td></tr>)}</tbody></table></div>}
     </section>
   </div>
 }

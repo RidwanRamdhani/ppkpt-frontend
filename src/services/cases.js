@@ -36,6 +36,17 @@ function displayDate(value) {
   return value ? String(value).slice(0, 10) : ''
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000
+
+function mockDeadline(status, daysLeft) {
+  if (!['PENELAAHAN', 'PEMERIKSAAN'].includes(status) || daysLeft == null) return null
+  return {
+    due_at: new Date(Date.now() + Number(daysLeft) * DAY_MS).toISOString(),
+    days_left: Number(daysLeft),
+    state: daysLeft < 0 ? 'MELEWATI' : daysLeft <= (status === 'PEMERIKSAAN' ? 7 : 2) ? 'MENDEKATI' : 'NORMAL',
+  }
+}
+
 function memberName(member) {
   return member?.name || ''
 }
@@ -271,6 +282,7 @@ function createCaseDetail(record) {
   return {
     ...record,
     createdAt: '2026-10-02',
+    deadline: mockDeadline(record.status, record.daysLeft),
     reporter: { name: 'Rina Pelapor', age: 21, gender: 'Perempuan', status: 'Mahasiswa', identity: '1301230001', faculty: 'Informatika / S1 Informatika', whatsapp: '0812xxxxxx01', email: 'rina@example.test' },
     victim: { name: 'Dina Korban', gender: 'Perempuan', status: 'Mahasiswa', faculty: 'Informatika / S1 Informatika', contact: '0813xxxxxx02', relation: 'Teman satu kelas' },
     reportedPerson: { name: 'Budi Terlapor', status: 'Mahasiswa', identity: '1301220099', faculty: 'Informatika / S1 Informatika', relation: 'Teman satu kelas' },
@@ -292,6 +304,7 @@ function createCaseDetail(record) {
     caseCondition: 'TIDAK_DARURAT',
     referrals: [],
     recovery: { status: 'Belum dipantau', note: '' },
+    recoveries: [],
     conclusion: hasRecommendation
       ? { result: record.status === 'KEPUTUSAN' && record.id === '20481098' ? 'TIDAK_TERBUKTI' : 'TERBUKTI', category: 'Administratif', severity: 'Sedang', basis: 'Berdasarkan hasil penelaahan dan sesi pemeriksaan, Satgas menilai keterangan para pihak dan bukti yang dilampirkan saling bersesuaian.', submitted: true }
       : { result: '', category: '', severity: '', basis: '', submitted: false },
@@ -339,7 +352,11 @@ export async function getCases(filters = {}) {
     (!channel || item.channel === channel),
   )
   const start = (Number(page) - 1) * Number(pageSize)
-  return mockResponse({ items: filtered.slice(start, start + Number(pageSize)), total: filtered.length })
+  const items = filtered.slice(start, start + Number(pageSize)).map((item) => ({
+    ...item,
+    deadline: mockDeadline(item.status, item.daysLeft),
+  }))
+  return mockResponse({ items, total: filtered.length })
 }
 
 export async function getOfficialCases(filters = {}) {
@@ -461,7 +478,7 @@ export async function createCase(payload) {
     return { caseNumber: result.case_number, pin: result.pin }
   }
   const caseNumber = String(nextCaseNumber++)
-  cases = [{ id: caseNumber, caseNumber, violationType: payload.violationTypes?.[0] || 'Belum diverifikasi', channel: payload.channel || 'Tatap muka', status: 'DILAPORKAN', assignedTo: payload.assignToMe ? 'Satgas A' : null, daysLeft: 7 }, ...cases]
+  cases = [{ id: caseNumber, caseNumber, violationType: payload.violationTypes?.[0] || 'Belum diverifikasi', channel: payload.channel || 'Tatap muka', status: 'DILAPORKAN', assignedTo: payload.assignToMe ? 'Satgas A' : null, daysLeft: null }, ...cases]
   const detail = createCaseDetail(cases[0])
   if (payload.reporter) {
     detail.reporter = { ...detail.reporter, ...payload.reporter, whatsapp: payload.reporter.contact || '' }
@@ -516,9 +533,11 @@ export async function saveVerification(id, payload) {
   return updateMockCase(id, (detail) => {
     detail.verification = { ...detail.verification, ...payload }
     detail.status = payload.result === 'PERLU_DILENGKAPI' ? 'PERLU_DILENGKAPI' : 'PENELAAHAN'
+    detail.daysLeft = detail.status === 'PENELAAHAN' ? 7 : null
+    detail.deadline = mockDeadline(detail.status, detail.daysLeft)
     if (payload.violationType) detail.violationTypes = [payload.violationType]
     detail.violationType = payload.violationType || detail.violationType
-    cases = cases.map((item) => item.id === id ? { ...item, status: detail.status, violationType: payload.violationType || item.violationType } : item)
+    cases = cases.map((item) => item.id === id ? { ...item, status: detail.status, daysLeft: detail.daysLeft, deadline: detail.deadline, violationType: payload.violationType || item.violationType } : item)
     addActivity(detail, `Verifikasi disimpan: ${payload.result}`)
   })
 }
@@ -531,9 +550,29 @@ export async function saveReview(id, payload) {
   }) })
   return updateMockCase(id, (detail) => {
     detail.review = { ...detail.review, ...payload }
-    detail.status = 'PEMERIKSAAN'
-    cases = cases.map((item) => item.id === id ? { ...item, status: 'PEMERIKSAAN' } : item)
     addActivity(detail, 'Penelaahan diperbarui')
+  })
+}
+
+export async function continueReview(id) {
+  if (!useMock) return apiRequest(`/api/cases/${id}/review/continue`, { method: 'POST' })
+  return updateMockCase(id, (detail) => {
+    if (detail.status !== 'PENELAAHAN') {
+      const error = new Error('Kasus hanya dapat dilanjutkan saat status PENELAAHAN.')
+      error.status = 409
+      throw error
+    }
+    if (!detail.review?.summary) {
+      const error = new Error('Catat hasil penelaahan sebelum melanjutkan ke pemeriksaan.')
+      error.status = 409
+      throw error
+    }
+    detail.status = 'PEMERIKSAAN'
+    detail.review.examDueDays = 30
+    detail.daysLeft = 30
+    detail.deadline = mockDeadline('PEMERIKSAAN', 30)
+    cases = cases.map((item) => item.id === id ? { ...item, status: 'PEMERIKSAAN', daysLeft: 30, deadline: detail.deadline } : item)
+    addActivity(detail, 'Kasus dilanjutkan ke pemeriksaan')
   })
 }
 
@@ -605,6 +644,14 @@ export async function saveRecovery(id, payload) {
     recorded_at: payload.date,
   }) })
   return updateMockCase(id, (detail) => {
+    const assignee = typeof detail.assignedTo === 'object' ? detail.assignedTo?.name : detail.assignedTo
+    detail.recoveries = [...(detail.recoveries || []), {
+      id: `recovery-${Date.now()}`,
+      type: recoveryCodes[payload.status] || payload.status,
+      note: payload.note || '',
+      recorded_at: payload.date,
+      created_by: { name: assignee || 'Satgas A' },
+    }]
     detail.recovery = { ...detail.recovery, ...payload }
     addActivity(detail, 'Pemantauan pemulihan diperbarui')
   })

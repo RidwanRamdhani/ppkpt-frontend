@@ -10,6 +10,7 @@ export default function PublicLayout() {
             <Link to="/" style={{ color: 'var(--text)', textDecoration: 'none' }}>Beranda</Link>
             <Link to="/lapor" style={{ color: 'var(--text)', textDecoration: 'none' }}>Cara Melapor</Link>
             <Link to="/cek-status" style={{ color: 'var(--text)', textDecoration: 'none' }}>Cek Status</Link>
+            <Link to="/login" style={{ color: 'var(--text)', textDecoration: 'none' }}>Masuk Petugas</Link>
             <Link to="/lapor" className="btn btn-primary" style={{ textDecoration: 'none' }}>Buat Laporan</Link>
           </nav>
         </div>

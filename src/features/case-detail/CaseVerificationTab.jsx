@@ -13,6 +13,20 @@ const checklist = [
   'Jenis kekerasan sudah sesuai',
 ]
 
+// Verifikasi bukan tahap bertenggat pada Model 1, jadi badge menampilkan
+// status verifikasi dan tidak memakai countdown.
+function verificationBadge(caseData) {
+  if (caseData.status === 'DILAPORKAN') {
+    return caseData.verification?.result
+      ? { label: 'Perlu verifikasi ulang', tone: 'pending' }
+      : { label: 'Belum diverifikasi', tone: 'pending' }
+  }
+  if (caseData.status === 'PERLU_DILENGKAPI') {
+    return { label: 'Menunggu kelengkapan pelapor', tone: 'waiting' }
+  }
+  return { label: 'Sudah diverifikasi', tone: 'done' }
+}
+
 export default function CaseVerificationTab({ caseData, canEdit, onAction }) {
   const saved = caseData.verification || {}
   const [checks, setChecks] = useState(saved.checks || [])
@@ -20,8 +34,7 @@ export default function CaseVerificationTab({ caseData, canEdit, onAction }) {
   const [note, setNote] = useState(saved.note || '')
   const [error, setError] = useState('')
   const canVerify = canEdit && caseData.status === 'DILAPORKAN'
-  const remaining = caseData.daysLeft
-  const deadlineLabel = remaining == null ? 'Tenggat verifikasi: 5 hari' : remaining < 0 ? `Lewat ${Math.abs(remaining)} hari` : `Tenggat verifikasi: sisa ${remaining} hari`
+  const badge = verificationBadge(caseData)
 
   async function submit() {
     setError('')
@@ -32,7 +45,7 @@ export default function CaseVerificationTab({ caseData, canEdit, onAction }) {
   }
 
   return <section className="card case-tab-card">
-    <header className="case-section-heading"><h2>Verifikasi laporan</h2><span className="deadline-badge">{deadlineLabel}</span></header>
+    <header className="case-section-heading"><h2>Verifikasi laporan</h2><span className={`verification-badge verification-badge--${badge.tone}`}>{badge.label}</span></header>
     <div className="verification-checks">{checklist.map((item) => <Checkbox key={item} label={item} checked={checks.includes(item)} disabled={!canEdit} onChange={(event) => setChecks((current) => event.target.checked ? [...current, item] : current.filter((entry) => entry !== item))} />)}</div>
     <div className="case-form-grid" style={{ marginTop: 16 }}>
       <Select label="Hasil verifikasi *" id="verification-result" value={result} disabled={!canVerify} onChange={(event) => setResult(event.target.value)}><option value="">Pilih hasil</option><option value="LENGKAP">Lengkap, lanjut ke penelaahan</option><option value="PERLU_DILENGKAPI">Perlu dilengkapi</option></Select>
