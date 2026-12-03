@@ -344,12 +344,13 @@ export async function getCases(filters = {}) {
     return { ...result, items: result.items.map(normalizeListItem), total: Number(result.total) }
   }
 
-  const { search = '', status = '', violationType = '', channel = '', page = 1, pageSize = 10 } = filters
+  const { search = '', status = '', violationType = '', channel = '', assigned = '', page = 1, pageSize = 10 } = filters
   const filtered = cases.filter((item) =>
     item.caseNumber.includes(search) &&
     (!status || item.status === status) &&
     (!violationType || item.violationType === violationType) &&
-    (!channel || item.channel === channel),
+    (!channel || item.channel === channel) &&
+    (!assigned || (assigned === 'none' ? !item.assignedTo : assigned === 'me' ? item.assignedTo === 'Satgas A' : true)),
   )
   const start = (Number(page) - 1) * Number(pageSize)
   const items = filtered.slice(start, start + Number(pageSize)).map((item) => ({

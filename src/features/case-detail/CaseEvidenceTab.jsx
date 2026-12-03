@@ -12,6 +12,7 @@ export default function CaseEvidenceTab({ caseData, canEdit, onAction }) {
   const [files, setFiles] = useState([])
   const [preview, setPreview] = useState(null)
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
 
   useEffect(() => () => {
     if (preview?.url) URL.revokeObjectURL(preview.url)
@@ -48,6 +49,18 @@ export default function CaseEvidenceTab({ caseData, canEdit, onAction }) {
     }
   }
 
+  async function saveEvidence() {
+    setBusy(true)
+    try {
+      await onAction(async () => {
+        const formData = new FormData()
+        files.forEach((file) => formData.append('evidences', file))
+        await addCaseEvidence(caseData.id, formData, 'BUKTI')
+        setFiles([])
+      }, 'Bukti berhasil ditambahkan.')
+    } finally { setBusy(false) }
+  }
+
   return <div className="case-tab-stack">
     <section className="card case-tab-card">
       <h2>Bukti kasus</h2>
@@ -64,12 +77,7 @@ export default function CaseEvidenceTab({ caseData, canEdit, onAction }) {
       <h2>Tambah bukti</h2>
       {!canEdit && <p className="muted-copy">Hanya Satgas penanggung jawab yang dapat mengunggah bukti.</p>}
       <FileUpload files={files} onChange={setFiles} disabled={!canEdit} />
-      <Button disabled={!canEdit || files.length === 0} style={{ marginTop: 16 }} onClick={() => onAction(async () => {
-        const formData = new FormData()
-        files.forEach((file) => formData.append('evidences', file))
-        await addCaseEvidence(caseData.id, formData, 'BUKTI')
-        setFiles([])
-      }, 'Bukti berhasil ditambahkan.')}>Simpan bukti</Button>
+      <Button disabled={!canEdit || files.length === 0 || busy} style={{ marginTop: 16 }} onClick={saveEvidence}>{busy ? 'Menyimpan...' : 'Simpan bukti'}</Button>
     </section>
     {preview && <div className="case-modal-backdrop" role="presentation" onClick={() => setPreview(null)}>
       <section role="dialog" aria-modal="true" aria-labelledby="evidence-preview-title" className="card case-preview-modal" onClick={(event) => event.stopPropagation()}>

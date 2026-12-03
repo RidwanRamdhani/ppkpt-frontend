@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { QRCodeSVG } from 'qrcode.react'
 import Button from '../../components/ui/Button'
 import Input from '../../components/ui/Input'
 import { useAuth } from '../../hooks/useAuth'
@@ -29,8 +30,38 @@ export default function LoginPage() {
   const [sessionAfterMFA, setSessionAfterMFA] = useState(null)
   const [error, setError] = useState(useLocation().state?.message || '')
   const [loading, setLoading] = useState(false)
+  const [copied, setCopied] = useState('')
+  const copyTimer = useRef(null)
   const navigate = useNavigate()
   const { login } = useAuth()
+
+  useEffect(() => () => {
+    if (copyTimer.current) window.clearTimeout(copyTimer.current)
+  }, [])
+
+  async function copyValue(value, key) {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value)
+      } else {
+        const area = document.createElement('textarea')
+        area.value = value
+        area.setAttribute('readonly', '')
+        area.style.position = 'fixed'
+        area.style.opacity = '0'
+        document.body.appendChild(area)
+        area.select()
+        document.execCommand('copy')
+        document.body.removeChild(area)
+      }
+      setError('')
+      setCopied(key)
+      if (copyTimer.current) window.clearTimeout(copyTimer.current)
+      copyTimer.current = window.setTimeout(() => setCopied(''), 2000)
+    } catch {
+      setError('Nilai gagal disalin. Pilih dan salin teksnya secara manual.')
+    }
+  }
 
   function finishLogin(result) {
     if (result.mustChangePassword) {
@@ -50,8 +81,14 @@ export default function LoginPage() {
     try {
       const result = await authLogin({ username, password })
       if (result.mfaRequired) {
+        if (result.enrollmentRequired) {
+          const setup = await setupMFA()
+          setMfaSetup(setup)
+        } else {
+          setMfaSetup(null)
+        }
+        setMfaCode('')
         setChallenge(result)
-        if (result.enrollmentRequired) setMfaSetup(await setupMFA())
         return
       }
       finishLogin(result)
@@ -145,9 +182,16 @@ export default function LoginPage() {
         <Button type="submit" style={{ width: '100%', marginTop: 18 }} disabled={loading}>{loading ? 'Memuat...' : 'Simpan password'}</Button>
       </> : isVerifyingMFA ? <>
         {challenge.enrollmentRequired && mfaSetup && <div className="notice-box" style={{ marginBottom: 16 }}>
-          <p>Tambahkan akun ini ke aplikasi authenticator menggunakan kunci berikut:</p>
-          <strong style={{ wordBreak: 'break-all' }}>{mfaSetup.secret}</strong>
-          {mfaSetup.otpauthUrl && <p><a href={mfaSetup.otpauthUrl}>Buka tautan setup authenticator</a></p>}
+          <p>Pindai kode QR berikut dengan aplikasi authenticator, lalu masukkan kode 6 digit yang muncul.</p>
+          {mfaSetup.otpauthUrl && <div style={{ display: 'flex', justifyContent: 'center', margin: '12px 0', padding: 12, background: 'white', border: '1px solid var(--border)', borderRadius: 8 }}>
+            <QRCodeSVG value={mfaSetup.otpauthUrl} size={168} level="M" marginSize={2} title="QR pendaftaran authenticator" />
+          </div>}
+          <p style={{ marginBottom: 6 }}>Tidak bisa memindai? Masukkan kunci ini secara manual:</p>
+          <strong style={{ display: 'block', wordBreak: 'break-all', marginBottom: 10 }}>{mfaSetup.secret}</strong>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <Button variant="outline" onClick={() => copyValue(mfaSetup.secret, 'secret')}>{copied === 'secret' ? 'Kunci tersalin' : 'Salin kunci setup'}</Button>
+            {mfaSetup.otpauthUrl && <Button variant="outline" onClick={() => copyValue(mfaSetup.otpauthUrl, 'uri')}>{copied === 'uri' ? 'Tautan tersalin' : 'Salin tautan otpauth'}</Button>}
+          </div>
         </div>}
         <Input label="Kode authenticator" id="mfa-code" inputMode="numeric" autoComplete="one-time-code" value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, '').slice(0, 6))} required />
         {!challenge.enrollmentRequired && <div style={{ marginTop: 16 }}><Input label="Atau kode pemulihan" id="recovery-code" autoComplete="one-time-code" value={recoveryCode} onChange={(event) => setRecoveryCode(event.target.value)} /></div>}

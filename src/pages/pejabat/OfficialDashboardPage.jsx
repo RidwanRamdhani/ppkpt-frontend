@@ -49,6 +49,9 @@ export default function OfficialDashboardPage() {
     return () => { active = false }
   }, [period, reload])
 
+  const monthlyCases = summary?.monthlyCases || []
+  const monthlyMax = Math.max(...monthlyCases, 1)
+
   return <div className="official-page">
     <header className="official-dashboard-heading"><div><h1>Dashboard</h1><p>Ringkasan penanganan kasus dan rekomendasi</p></div><div className="period-switch" role="group" aria-label="Periode ringkasan">{periods.map(([value, label]) => <button key={value} type="button" aria-pressed={period === value} onClick={() => { setLoading(true); setPeriod(value) }}>{label}</button>)}</div></header>
     {error && <div role="alert" className="case-alert case-alert-error">{error}<Button variant="outline" onClick={() => { setLoading(true); setReload((value) => value + 1) }}>Coba lagi</Button></div>}
@@ -64,9 +67,8 @@ export default function OfficialDashboardPage() {
         <section className="card official-chart-card">
           <h2>Tren kasus per bulan (2026)</h2>
           <div className="official-month-chart">{distribution.months.map((month, index) => {
-            const value = distribution.monthlyCases[index] || 0
-            const max = Math.max(...distribution.monthlyCases, 1)
-            return <div key={month} className="official-month-column"><b>{value || ''}</b><span style={{ height: `${Math.max((value / max) * 100, value ? 8 : 2)}%` }} /><small>{month}</small></div>
+            const value = monthlyCases[index] || 0
+            return <div key={month} className="official-month-column"><b>{value || ''}</b><span style={{ height: `${Math.max((value / monthlyMax) * 100, value ? 8 : 2)}%` }} /><small>{month}</small></div>
           })}</div>
         </section>
         <Distribution title="Distribusi status kasus" items={distribution.statuses} />

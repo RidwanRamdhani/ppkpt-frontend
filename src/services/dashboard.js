@@ -60,56 +60,80 @@ function deadlineTotals(deadlines = {}) {
   }
 }
 
+const mockDistribution = {
+  monthly: [2, 1, 2, 1, 2, 1, 2, 1, 2, 1],
+  status: [
+    { label: 'Dalam penanganan', count: 8 },
+    { label: 'Menunggu keputusan', count: 1 },
+    { label: 'Sanksi diputuskan', count: 1 },
+    { label: 'Tidak terbukti / ditutup', count: 5 },
+  ],
+  violations: [
+    { label: 'Seksual', count: 3 },
+    { label: 'Psikis', count: 4 },
+    { label: 'Perundungan', count: 4 },
+    { label: 'Fisik', count: 3 },
+    { label: 'Diskriminasi', count: 1 },
+  ],
+  deadlines: { nearDeadline: 2, overdue: 1 },
+}
+
+const mockWorkload = {
+  me: 5,
+  byOfficer: [
+    { label: 'Satgas A', count: 5 },
+    { label: 'Satgas B', count: 4 },
+    { label: 'Satgas C', count: 4 },
+  ],
+}
+
+let workloadCache = { at: 0, promise: null }
+
 export async function getDashboardSummary() {
-  if (useMock) return mockResponse({ total: 15, verification: 1, assigned: 5, nearDeadline: 2, overdue: 1 })
+  if (useMock) return mockResponse({ total: 15, verification: 1, monthly: mockDistribution.monthly })
   const query = new URLSearchParams({ period: 'year' }).toString()
-  const [summary, distribution, workload] = await Promise.all([
-    apiRequest(`/api/dashboard/summary?${query}`),
-    apiRequest(`/api/dashboard/distribution?${query}`),
-    apiRequest('/api/dashboard/workload'),
-  ])
+  const summary = await apiRequest(`/api/dashboard/summary?${query}`)
   const byStatus = Object.fromEntries(summary.by_status.map((bucket) => [bucket.label, Number(bucket.count)]))
   return {
     total: Number(summary.total_cases),
     verification: byStatus.DILAPORKAN || 0,
-    assigned: Number(workload.me.active_cases),
-    ...deadlineTotals(distribution.deadlines),
+    monthly: mapMonthlyTrend(summary.monthly_trend),
   }
 }
+
 export async function getDashboardDistribution() {
-  if (useMock) return mockResponse({
-    monthly: [2, 1, 2, 1, 2, 1, 2, 1, 2, 1],
-    status: [
-      { label: 'Dalam penanganan', count: 8 },
-      { label: 'Menunggu keputusan', count: 1 },
-      { label: 'Sanksi diputuskan', count: 1 },
-      { label: 'Tidak terbukti / ditutup', count: 5 },
-    ],
-    violations: [
-      { label: 'Seksual', count: 3 },
-      { label: 'Psikis', count: 4 },
-      { label: 'Perundungan', count: 4 },
-      { label: 'Fisik', count: 3 },
-      { label: 'Diskriminasi', count: 1 },
-    ],
-    workload: [
-      { label: 'Satgas A', count: 5 },
-      { label: 'Satgas B', count: 4 },
-      { label: 'Satgas C', count: 4 },
-      { label: 'Belum ditugaskan', count: 2 },
-    ],
-  })
+  if (useMock) return mockResponse(mockDistribution)
   const query = new URLSearchParams({ period: 'year' }).toString()
-  const [distribution, workload] = await Promise.all([
-    apiRequest(`/api/dashboard/distribution?${query}`),
-    apiRequest('/api/dashboard/workload'),
-  ])
+  const distribution = await apiRequest(`/api/dashboard/distribution?${query}`)
   return {
-    monthly: mapMonthlyTrend(distribution.monthly_trend),
     status: mapBuckets(distribution.by_status, statusLabels),
     violations: mapBuckets(distribution.by_violation_type, violationLabels),
-    workload: workload.by_officer.map((officer) => ({ label: officer.officer_name, count: Number(officer.active_cases) })),
+    deadlines: deadlineTotals(distribution.deadlines),
   }
+}
+
+// Endpoint workload mengirim seluruh Satgas aktif (termasuk yang 0 kasus).
+// Cache singkat mencegah request ganda saat dashboard memuat beberapa bagian
+// sekaligus; `fresh` dipakai setelah aksi yang mengubah penugasan.
+export async function getDashboardWorkload({ fresh = false } = {}) {
+  if (useMock) return mockResponse(mockWorkload)
+  if (fresh) workloadCache = { at: 0, promise: null }
+  if (!workloadCache.promise || Date.now() - workloadCache.at > 5000) {
+    workloadCache = {
+      at: Date.now(),
+      promise: apiRequest('/api/dashboard/workload').then((workload) => ({
+        me: Number(workload.me?.active_cases || 0),
+        byOfficer: (workload.by_officer || []).map((officer) => ({
+          label: officer.officer_name,
+          count: Number(officer.active_cases),
+        })),
+      })).catch((error) => {
+        workloadCache = { at: 0, promise: null }
+        throw error
+      }),
+    }
+  }
+  return workloadCache.promise
 }
 
 export async function getOfficialDashboardSummary(period = 'year') {
@@ -120,24 +144,25 @@ export async function getOfficialDashboardSummary(period = 'year') {
     return {
       total: Number(summary.total_cases),
       ...counts,
+      monthlyCases: mapMonthlyTrend(summary.monthly_trend),
     }
   }
+  const multiplier = period === 'month' ? 0.35 : period === 'semester' ? 0.7 : 1
+  const monthlyCases = [1, 1, 1, 2, 1, 2, 2, 2, 2, 1].map((value) => Math.max(0, Math.round(value * multiplier)))
   const summaries = {
     month: { total: 4, inProgress: 2, awaitingDecision: 1, decided: 1, notProven: 0, averageResolutionDays: 42, nearDeadline: 1, overdue: 0 },
     semester: { total: 10, inProgress: 5, awaitingDecision: 1, decided: 3, notProven: 1, averageResolutionDays: 44, nearDeadline: 2, overdue: 1 },
     year: { total: 15, inProgress: 8, awaitingDecision: 1, decided: 5, notProven: 1, averageResolutionDays: 46, nearDeadline: 6, overdue: 2 },
   }
-  return mockResponse(summaries[period] || summaries.year)
+  return mockResponse({ ...(summaries[period] || summaries.year), monthlyCases })
 }
 
 export async function getOfficialDashboardDistribution(period = 'year') {
   if (!useMock) {
     const query = new URLSearchParams({ period }).toString()
     const result = await apiRequest(`/api/dashboard/distribution?${query}`)
-    const monthlyCases = mapMonthlyTrend(result.monthly_trend)
     return {
       months: monthLabels,
-      monthlyCases,
       statuses: mapBuckets(result.by_status, statusLabels),
       violenceTypes: mapBuckets(result.by_violation_type, violationLabels),
       channels: mapBuckets(result.by_channel, channelLabels),

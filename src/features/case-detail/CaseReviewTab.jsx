@@ -22,7 +22,6 @@ export default function CaseReviewTab({ caseData, canEdit, onAction }) {
   const [minutesFiles, setMinutesFiles] = useState([])
   const [error, setError] = useState('')
   const [actionError, setActionError] = useState('')
-  const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
 
   const parties = caseData.parties || []
@@ -46,12 +45,10 @@ export default function CaseReviewTab({ caseData, canEdit, onAction }) {
     if (busy) return false
     setBusy(true)
     setActionError('')
-    setNotice('')
     try {
       const saved = await onAction(action, successMessage, setActionError)
       if (saved) {
         onSuccess?.()
-        setNotice(successMessage)
       }
       return saved
     } finally {
@@ -110,7 +107,6 @@ export default function CaseReviewTab({ caseData, canEdit, onAction }) {
 
   return <div className="case-tab-stack">
     {actionError && <div role="alert" className="case-alert case-alert-error">{actionError}</div>}
-    {notice && <div role="status" className="case-alert case-alert-success">{notice}</div>}
 
     {hasActiveDeadline && <section className="card case-tab-card">
       <header className="case-section-heading"><h2>{deadlineTitle}</h2><span className="deadline-badge" title={dueDate ? `Jatuh tempo ${dueDate}` : undefined}>{deadlineText}</span></header>

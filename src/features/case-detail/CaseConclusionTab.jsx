@@ -11,6 +11,7 @@ export default function CaseConclusionTab({ caseData, canEdit, onAction }) {
   const [conclusion, setConclusion] = useState({ ...initialConclusion, ...(caseData.conclusion || {}) })
   const [delivery, setDelivery] = useState(caseData.delivery || { date: '', recipient: '', method: '' })
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState('')
   const decisionRecorded = ['KEPUTUSAN', 'PEMANTAUAN'].includes(caseData.status)
   const isClosed = caseData.status === 'SELESAI'
   const isSubmitted = Boolean(caseData.conclusion?.submitted)
@@ -32,13 +33,20 @@ export default function CaseConclusionTab({ caseData, canEdit, onAction }) {
     return true
   }
 
+  async function run(key, action, message) {
+    setBusy(key)
+    try {
+      return await onAction(action, message)
+    } finally { setBusy('') }
+  }
+
   async function saveDraft() {
-    if (validateConclusion()) await onAction(() => saveConclusion(caseData.id, conclusion), 'Draf kesimpulan berhasil disimpan.')
+    if (validateConclusion()) await run('draft', () => saveConclusion(caseData.id, conclusion), 'Draf kesimpulan berhasil disimpan.')
   }
 
   async function submit() {
     if (!validateConclusion()) return
-    await onAction(async () => {
+    await run('submit', async () => {
       await saveConclusion(caseData.id, conclusion)
       await submitConclusion(caseData.id)
     }, 'Rekomendasi berhasil diajukan ke pejabat.')
@@ -51,7 +59,7 @@ export default function CaseConclusionTab({ caseData, canEdit, onAction }) {
       setError('Lengkapi tanggal, penerima, dan cara penyampaian.')
       return
     }
-    await onAction(() => saveDelivery(caseData.id, delivery), 'Penyampaian hasil keputusan berhasil dicatat.')
+    await run('delivery', () => saveDelivery(caseData.id, delivery), 'Penyampaian hasil keputusan berhasil dicatat.')
   }
 
   return <div className="case-tab-stack">
@@ -67,13 +75,13 @@ export default function CaseConclusionTab({ caseData, canEdit, onAction }) {
       </div>
       <div style={{ marginTop: 16 }}><Textarea label="Dasar pertimbangan Satgas *" id="conclusion-basis" value={conclusion.basis} disabled={!canEdit || isSubmitted || decisionRecorded || isClosed} placeholder="Jelaskan hasil penelaahan, sesi pemeriksaan, kesesuaian bukti, dan alasan rekomendasi" onChange={(event) => updateConclusion('basis', event.target.value)} /></div>
       {error && <p className="error-text" role="alert">{error}</p>}
-      {canEdit && !isSubmitted && !decisionRecorded && !isClosed && <div className="case-action-row"><Button variant="outline" onClick={saveDraft}>Simpan draf</Button><Button onClick={submit}>Ajukan ke pejabat</Button></div>}
+      {canEdit && !isSubmitted && !decisionRecorded && !isClosed && <div className="case-action-row"><Button variant="outline" disabled={Boolean(busy)} onClick={saveDraft}>{busy === 'draft' ? 'Menyimpan...' : 'Simpan draf'}</Button><Button disabled={Boolean(busy)} onClick={submit}>{busy === 'submit' ? 'Memproses...' : 'Ajukan ke pejabat'}</Button></div>}
     </section>
 
     {decisionRecorded && <section className="card case-tab-card">
       <h2>Penyampaian hasil keputusan</h2>
-      {caseData.delivery ? <p className="muted-copy">Hasil dicatat disampaikan kepada {caseData.delivery.recipient} pada {caseData.delivery.date} melalui {caseData.delivery.method}.</p> : <form onSubmit={recordDelivery}><div className="case-form-grid"><Input label="Tanggal penyampaian *" id="delivery-date" type="date" value={delivery.date} disabled={!canEdit || isClosed} onChange={(event) => setDelivery((current) => ({ ...current, date: event.target.value }))} /><Input label="Penerima *" id="delivery-recipient" value={delivery.recipient} disabled={!canEdit || isClosed} onChange={(event) => setDelivery((current) => ({ ...current, recipient: event.target.value }))} /><Select label="Cara penyampaian *" id="delivery-method" value={delivery.method} disabled={!canEdit || isClosed} onChange={(event) => setDelivery((current) => ({ ...current, method: event.target.value }))}><option value="">Pilih cara</option><option>Pertemuan langsung</option><option>Email resmi</option><option>Surat resmi</option></Select></div>{canEdit && !isClosed && <Button type="submit" variant="outline" style={{ marginTop: 14 }}>Catat penyampaian</Button>}</form>}
-      {caseData.delivery && canEdit && !isClosed && <div className="case-action-row"><Button variant="outline" onClick={() => onAction(() => closeCase(caseData.id), 'Kasus berhasil ditutup.')}>Tutup kasus</Button></div>}
+      {caseData.delivery ? <p className="muted-copy">Hasil dicatat disampaikan kepada {caseData.delivery.recipient} pada {caseData.delivery.date} melalui {caseData.delivery.method}.</p> : <form onSubmit={recordDelivery}><div className="case-form-grid"><Input label="Tanggal penyampaian *" id="delivery-date" type="date" value={delivery.date} disabled={!canEdit || isClosed} onChange={(event) => setDelivery((current) => ({ ...current, date: event.target.value }))} /><Input label="Penerima *" id="delivery-recipient" value={delivery.recipient} disabled={!canEdit || isClosed} onChange={(event) => setDelivery((current) => ({ ...current, recipient: event.target.value }))} /><Select label="Cara penyampaian *" id="delivery-method" value={delivery.method} disabled={!canEdit || isClosed} onChange={(event) => setDelivery((current) => ({ ...current, method: event.target.value }))}><option value="">Pilih cara</option><option>Pertemuan langsung</option><option>Email resmi</option><option>Surat resmi</option></Select></div>{canEdit && !isClosed && <Button type="submit" variant="outline" disabled={Boolean(busy)} style={{ marginTop: 14 }}>{busy === 'delivery' ? 'Menyimpan...' : 'Catat penyampaian'}</Button>}</form>}
+      {caseData.delivery && canEdit && !isClosed && <div className="case-action-row"><Button variant="outline" disabled={Boolean(busy)} onClick={() => run('close', () => closeCase(caseData.id), 'Kasus berhasil ditutup.')}>{busy === 'close' ? 'Memproses...' : 'Tutup kasus'}</Button></div>}
     </section>}
   </div>
 }
