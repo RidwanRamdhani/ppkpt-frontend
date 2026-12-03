@@ -3,6 +3,7 @@ import PublicLayout from './layouts/PublicLayout'
 import StaffLayout from './layouts/StaffLayout'
 import ProtectedRoute from './routes/ProtectedRoute'
 import HomePage from './pages/public/HomePage'
+import HowToReportPage from './pages/public/HowToReportPage'
 import LoginPage from './pages/auth/LoginPage'
 import { ROLES } from './constants/roles'
 import { ReportProvider } from './features/report-form/ReportContext'
@@ -25,6 +26,7 @@ export default function App() {
     <Routes>
       <Route element={<PublicLayout />}>
         <Route path="/" element={<HomePage />} />
+        <Route path="/cara-melapor" element={<HowToReportPage />} />
         <Route path="/lapor" element={<ReportProvider><ReportWizard /></ReportProvider>} />
         <Route path="/lapor/berhasil" element={<ReportSuccessPage />} />
         <Route path="/cek-status" element={<StatusCheckPage />} />
