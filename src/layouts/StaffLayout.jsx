@@ -22,12 +22,12 @@ export default function StaffLayout() {
 
   return (
     <div className="staff-layout" style={{ minHeight: '100vh', display: 'grid', gridTemplateColumns: '220px 1fr' }}>
-      <aside className="staff-sidebar" style={{ background: 'white', borderRight: '1px solid var(--border)', padding: '28px 16px' }}>
+      <aside className="staff-sidebar" style={{ background: 'white', borderRight: '1px solid var(--border)', padding: '28px 16px', display: 'flex', flexDirection: 'column' }}>
         <div style={{ color: 'var(--accent)', fontWeight: 800, marginBottom: 32 }}>{satgas ? 'Satgas PPKPT' : 'Pejabat'}</div>
         <nav className="staff-nav" style={{ display: 'grid', gap: 6 }}>
           {items.map(([path, label]) => <NavLink key={path} to={path} style={({ isActive }) => ({ textDecoration: 'none', color: 'var(--text)', background: isActive ? '#fee2e2' : 'transparent', borderRadius: 8, padding: '12px 14px', fontWeight: isActive ? 700 : 500 })}>{label}</NavLink>)}
         </nav>
-        <button type="button" onClick={signOut} style={{ position: 'absolute', bottom: 24, border: 0, background: 'transparent', color: 'var(--muted)', cursor: 'pointer' }}>Keluar</button>
+        <button type="button" className="btn btn-outline sidebar-logout" onClick={signOut}>Keluar</button>
       </aside>
       <main className="staff-content" style={{ padding: '32px 24px', minWidth: 0 }}><Outlet /></main>
     </div>

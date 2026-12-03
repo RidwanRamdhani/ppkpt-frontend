@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import Button from '../../components/ui/Button'
 import StatusBadge from '../../components/ui/StatusBadge'
@@ -39,7 +39,19 @@ export default function CaseDetailPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [toast, setToast] = useState('')
+  const [toast, setToast] = useState(null)
+  const toastTimer = useRef(null)
+  const mounted = useRef(true)
+  const refreshing = useRef(false)
+  const refreshQueued = useRef(false)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      if (toastTimer.current) window.clearTimeout(toastTimer.current)
+    }
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -57,11 +69,41 @@ export default function CaseDetailPage() {
     return () => { active = false }
   }, [id])
 
+  useEffect(() => {
+    const panel = document.getElementById(`case-tab-panel-${activeTab}`)
+    if (panel && panel.getBoundingClientRect().top < 0) panel.scrollIntoView({ block: 'start' })
+  }, [activeTab])
+
+  function showToast(message, type = 'success') {
+    if (toastTimer.current) window.clearTimeout(toastTimer.current)
+    setToast({ message, type })
+    toastTimer.current = window.setTimeout(() => setToast(null), type === 'error' ? 6000 : 3500)
+  }
+
   async function reloadCase() {
     const result = await getCase(id)
+    if (!mounted.current) return result
     setCaseData(result)
     setError('')
     return result
+  }
+
+  async function refreshInBackground() {
+    if (refreshing.current) {
+      refreshQueued.current = true
+      return
+    }
+    refreshing.current = true
+    try {
+      do {
+        refreshQueued.current = false
+        await reloadCase()
+      } while (refreshQueued.current)
+    } catch (refreshError) {
+      if (mounted.current) setError(refreshError.message || 'Detail kasus gagal dimuat ulang.')
+    } finally {
+      refreshing.current = false
+    }
   }
 
   const isOwner = isAssignedTo(caseData?.assignedTo, session?.user)
@@ -70,16 +112,16 @@ export default function CaseDetailPage() {
   async function runAction(action, successMessage, onError) {
     setSaving(true)
     setError('')
-    setToast('')
+    setToast(null)
     try {
-      await action()
-      await reloadCase()
-      setToast(successMessage)
-      window.setTimeout(() => setToast(''), 3500)
-      return true
+      const result = await action()
+      showToast(successMessage)
+      void refreshInBackground()
+      return result ?? true
     } catch (actionError) {
       const message = actionError.message || 'Perubahan gagal disimpan.'
       setError(message)
+      showToast(message, 'error')
       onError?.(message)
       return false
     } finally { setSaving(false) }
@@ -89,10 +131,18 @@ export default function CaseDetailPage() {
     await runAction(() => takeCase(id, session?.user?.teamName || session?.user?.name), 'Kasus berhasil diambil.')
   }
 
+  function retryLoad() {
+    setLoading(true)
+    reloadCase()
+      .catch((loadError) => setError(loadError.message))
+      .finally(() => setLoading(false))
+  }
+
   if (loading) return <p role="status">Memuat detail kasus...</p>
-  if (!caseData) return <section className="card case-tab-card"><h1>Detail kasus tidak tersedia</h1><p role="alert">{error}</p><button className="btn btn-outline" type="button" onClick={() => { setLoading(true); reloadCase().catch((loadError) => setError(loadError.message)).finally(() => setLoading(false)) }}>Coba lagi</button><Link className="btn btn-outline" to="/satgas/kasus">Kembali ke daftar kasus</Link></section>
+  if (!caseData) return <section className="card case-tab-card"><h1>Detail kasus tidak tersedia</h1><p role="alert">{error}</p><button className="btn btn-outline" type="button" onClick={retryLoad}>Coba lagi</button><Link className="btn btn-outline" to="/satgas/kasus">Kembali ke daftar kasus</Link></section>
 
   const activeIndex = tabs.findIndex(([key]) => key === activeTab)
+  const selectTab = (key) => setActiveTab(key)
   const handleTabKeyDown = (event) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
     event.preventDefault()
@@ -101,14 +151,15 @@ export default function CaseDetailPage() {
     window.requestAnimationFrame(() => document.getElementById(`case-tab-${tabs[nextIndex][0]}`)?.focus())
   }
 
-  let panel
-  if (activeTab === 'data') panel = <CaseDataTab caseData={caseData} />
-  if (activeTab === 'evidence') panel = <CaseEvidenceTab caseData={caseData} canEdit={canEdit} onAction={runAction} />
-  if (activeTab === 'verification') panel = <CaseVerificationTab caseData={caseData} canEdit={canEdit} onAction={runAction} />
-  if (activeTab === 'review') panel = <CaseReviewTab caseData={caseData} canEdit={canEdit} onAction={runAction} />
-  if (activeTab === 'referrals') panel = <CaseReferralTab caseData={caseData} canEdit={canEdit} onAction={runAction} />
-  if (activeTab === 'conclusion') panel = <CaseConclusionTab caseData={caseData} canEdit={canEdit} onAction={runAction} />
-  if (activeTab === 'history') panel = <CaseHistoryTab caseData={caseData} />
+  const panels = {
+    data: <CaseDataTab caseData={caseData} />,
+    evidence: <CaseEvidenceTab caseData={caseData} canEdit={canEdit} onAction={runAction} />,
+    verification: <CaseVerificationTab caseData={caseData} canEdit={canEdit} onAction={runAction} />,
+    review: <CaseReviewTab caseData={caseData} canEdit={canEdit} onAction={runAction} />,
+    referrals: <CaseReferralTab caseData={caseData} canEdit={canEdit} onAction={runAction} />,
+    conclusion: <CaseConclusionTab caseData={caseData} canEdit={canEdit} onAction={runAction} />,
+    history: <CaseHistoryTab caseData={caseData} />,
+  }
 
   return <div className="case-detail-page">
     <header className="case-detail-header">
@@ -120,19 +171,20 @@ export default function CaseDetailPage() {
       <div className="case-detail-assignee"><StatusBadge status={caseData.status} /><span>{assigneeName(caseData.assignedTo) || 'Belum ditugaskan'}</span></div>
     </header>
 
-    {error && <div role="alert" className="case-alert case-alert-error">{error}<button type="button" onClick={() => { setLoading(true); reloadCase().catch((loadError) => setError(loadError.message)).finally(() => setLoading(false)) }}>Coba lagi</button></div>}
-    {toast && <div role="status" className="case-alert case-alert-success">{toast}</div>}
+    {error && <div role="alert" className="case-alert case-alert-error">{error}<button type="button" onClick={retryLoad}>Coba lagi</button></div>}
     {!isOwner && <div className="case-alert case-alert-info">{caseData.assignedTo ? `Kasus ini ditangani ${assigneeName(caseData.assignedTo) || 'anggota Satgas lain'}. Anda dapat melihat detail, tetapi tidak mengubahnya.` : 'Kasus ini belum ditangani oleh anggota Satgas.'}{!caseData.assignedTo && <Button disabled={saving} onClick={handleTakeCase}>{saving ? 'Memproses...' : 'Ambil Kasus'}</Button>}</div>}
     {isOwner && caseData.status === 'SELESAI' && <div className="case-alert case-alert-info">Kasus selesai dan hanya dapat dibaca.</div>}
 
     <div className="case-tabs-scroll">
       <div className="case-tabs" role="tablist" aria-label="Bagian detail kasus">
-        {tabs.map(([key, label]) => <button key={key} id={`case-tab-${key}`} type="button" role="tab" aria-selected={activeTab === key} aria-controls="case-tab-panel" tabIndex={activeTab === key ? 0 : -1} onClick={() => setActiveTab(key)} onKeyDown={handleTabKeyDown}>{label}</button>)}
+        {tabs.map(([key, label]) => <button key={key} id={`case-tab-${key}`} type="button" role="tab" aria-selected={activeTab === key} aria-controls={`case-tab-panel-${key}`} tabIndex={activeTab === key ? 0 : -1} onClick={() => selectTab(key)} onKeyDown={handleTabKeyDown}>{label}</button>)}
       </div>
     </div>
-    <div id="case-tab-panel" role="tabpanel" aria-labelledby={`case-tab-${activeTab}`} className={saving ? 'case-panel-saving' : ''}>
-      {saving && <p className="case-saving-label" role="status">Menyimpan perubahan...</p>}
-      {panel}
-    </div>
+    {saving && <p className="case-saving-label" role="status">Menyimpan perubahan...</p>}
+    {tabs.map(([key]) => <div key={key} id={`case-tab-panel-${key}`} role="tabpanel" aria-labelledby={`case-tab-${key}`} hidden={activeTab !== key}>
+      {panels[key]}
+    </div>)}
+
+    {toast && <div className="toast-layer"><div role={toast.type === 'error' ? 'alert' : 'status'} className={`case-alert case-alert-${toast.type === 'error' ? 'error' : 'success'}`}>{toast.message}</div></div>}
   </div>
 }

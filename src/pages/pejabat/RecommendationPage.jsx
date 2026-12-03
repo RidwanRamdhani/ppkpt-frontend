@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import Button from '../../components/ui/Button'
 import Input from '../../components/ui/Input'
@@ -20,8 +20,19 @@ export default function RecommendationPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [toast, setToast] = useState('')
+  const [toast, setToast] = useState(null)
   const [preview, setPreview] = useState(null)
+  const toastTimer = useRef(null)
+
+  useEffect(() => () => {
+    if (toastTimer.current) window.clearTimeout(toastTimer.current)
+  }, [])
+
+  function showToast(message, type = 'success') {
+    if (toastTimer.current) window.clearTimeout(toastTimer.current)
+    setToast({ message, type })
+    toastTimer.current = window.setTimeout(() => setToast(null), type === 'error' ? 6000 : 3500)
+  }
 
   useEffect(() => {
     let active = true
@@ -81,9 +92,11 @@ export default function RecommendationPage() {
   async function saveDecision(event) {
     event.preventDefault()
     setError('')
-    setToast('')
+    setToast(null)
     if (!outcome || !date || (outcome !== 'Tidak terbukti' && !sanctionDetail.trim())) {
-      setError(outcome === 'Tidak terbukti' ? 'Pilih keputusan dan tanggal keputusan.' : 'Pilih keputusan, tanggal, dan rincian sanksi.')
+      const message = outcome === 'Tidak terbukti' ? 'Pilih keputusan dan tanggal keputusan.' : 'Pilih keputusan, tanggal, dan rincian sanksi.'
+      setError(message)
+      showToast(message, 'error')
       return
     }
     setSaving(true)
@@ -91,9 +104,11 @@ export default function RecommendationPage() {
       const saved = await recordDecision(id, { outcome, date, sanctionDetail })
       const decision = saved.decision || saved
       setRecord((current) => ({ ...current, decision, status: decision.status || current.status }))
-      setToast('Keputusan berhasil disimpan.')
+      showToast('Keputusan berhasil disimpan.')
     } catch (saveError) {
-      setError(saveError.message || 'Keputusan gagal disimpan.')
+      const message = saveError.message || 'Keputusan gagal disimpan.'
+      setError(message)
+      showToast(message, 'error')
     } finally { setSaving(false) }
   }
 
@@ -107,7 +122,6 @@ export default function RecommendationPage() {
     <Link className="case-back-link" to="/pejabat/kasus">‹ Kembali ke daftar kasus</Link>
     <header className="official-page-header"><h1>Rekomendasi Kasus {record.caseNumber}</h1></header>
     {error && <div role="alert" className="case-alert case-alert-error">{error}<button type="button" onClick={() => { setLoading(true); refresh().catch((loadError) => setError(loadError.message)).finally(() => setLoading(false)) }}>Coba lagi</button></div>}
-    {toast && <div role="status" className="case-alert case-alert-success">{toast}</div>}
 
     <section className="card official-summary-grid">
       <div><small>JENIS KEKERASAN</small><span>{record.violationType}</span></div>
@@ -141,5 +155,6 @@ export default function RecommendationPage() {
       {decisionSaved ? <div className="notice-box">Keputusan <strong>{record.decision.outcome}</strong> tercatat pada {record.decision.date} oleh {record.decision.officer}.{record.decision.sanctionDetail && <p>Rincian sanksi: {record.decision.sanctionDetail}</p>}</div> : <form onSubmit={saveDecision}><div className="case-form-grid"><Select label="Keputusan *" id="decision-outcome" value={outcome} onChange={(event) => setOutcome(event.target.value)}><option value="">Pilih keputusan</option>{record.conclusion.result === 'TIDAK_TERBUKTI' ? <option value="Tidak terbukti">Tidak terbukti</option> : <><option value="Sanksi sesuai rekomendasi">Sanksi sesuai rekomendasi</option><option value="Tidak terbukti">Tidak terbukti</option></>}</Select><Input label="Tanggal keputusan *" id="decision-date" type="date" value={date} onChange={(event) => setDate(event.target.value)} /></div>{outcome !== 'Tidak terbukti' && <Textarea label="Rincian sanksi *" id="sanction-detail" value={sanctionDetail} onChange={(event) => setSanctionDetail(event.target.value)} style={{ marginTop: 14 }} />}<Button type="submit" disabled={saving} style={{ marginTop: 16 }}>{saving ? 'Menyimpan...' : 'Simpan Keputusan'}</Button></form>}
     </section>
     {preview && <div className="case-modal-backdrop" role="presentation" onClick={closePreview}><section role="dialog" aria-modal="true" aria-labelledby="official-evidence-title" className="card case-preview-modal" onClick={(event) => event.stopPropagation()}><h2 id="official-evidence-title">{preview.name}</h2>{preview.mimeType?.startsWith('image/') ? <img src={preview.url} alt={preview.name} style={{ display: 'block', maxWidth: '100%', maxHeight: '65vh', margin: '0 auto' }} /> : preview.mimeType === 'application/pdf' ? <iframe title={`Pratinjau ${preview.name}`} src={preview.url} style={{ width: '100%', height: '60vh', border: '1px solid var(--border)', borderRadius: 8 }} /> : <p className="official-muted">Format berkas ini tidak mendukung pratinjau. Silakan unduh berkas.</p>}<Button variant="outline" style={{ marginTop: 16 }} onClick={closePreview}>Tutup</Button></section></div>}
+    {toast && <div className="toast-layer"><div role={toast.type === 'error' ? 'alert' : 'status'} className={`case-alert case-alert-${toast.type === 'error' ? 'error' : 'success'}`}>{toast.message}</div></div>}
   </div>
 }

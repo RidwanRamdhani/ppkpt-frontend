@@ -58,6 +58,14 @@ button, a, input, select, textarea { outline-offset: 3px; }
   gap: 14px;
 }
 
+.sidebar-logout { width: 100%; margin-top: auto; }
+.workload-track { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 6px; scrollbar-width: thin; }
+.workload-slide { flex: 0 0 clamp(140px, 32%, 180px); min-width: 0; scroll-snap-align: start; border: 1px solid var(--border); border-radius: 10px; padding: 12px; background: white; }
+
+@media (min-width: 701px) {
+  .staff-sidebar { position: sticky; top: 0; align-self: start; height: 100vh; }
+}
+
 .table-scroll { width: 100%; overflow-x: auto; }
 .data-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
 .data-table th { color: var(--muted); font-weight: 700; font-size: 12px; white-space: nowrap; }
@@ -82,7 +90,7 @@ button, a, input, select, textarea { outline-offset: 3px; }
   .staff-sidebar > div { margin-bottom: 10px !important; }
   .staff-nav { display: flex !important; overflow-x: auto; }
   .staff-nav a { white-space: nowrap; }
-  .staff-sidebar > button { position: static !important; padding: 8px 14px; }
+  .sidebar-logout { margin-top: 12px !important; }
   .staff-content { padding: 20px 14px !important; }
   .satgas-dashboard-grid { grid-template-columns: 1fr; }
 }
@@ -149,8 +157,14 @@ button, a, input, select, textarea { outline-offset: 3px; }
 .case-modal-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: rgba(31,31,35,.45); }
 .case-preview-modal { max-width: 480px; width: 100%; padding: 24px; }
 .case-preview-modal h2 { font-size: 18px; margin: 0 0 16px; }
-.case-panel-saving { opacity: .7; pointer-events: none; }
 .case-saving-label { margin: 8px 0; color: var(--muted); font-size: 13px; }
+[hidden] { display: none !important; }
+.toast-layer { position: fixed; right: 20px; bottom: 20px; z-index: 200; display: grid; gap: 8px; max-width: min(420px, calc(100vw - 40px)); pointer-events: none; }
+.toast-layer .case-alert { pointer-events: auto; }
+
+@media (max-width: 640px) {
+  .toast-layer { left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); max-width: none; }
+}
 
 @media (max-width: 700px) {
   .case-detail-header { display: block; }

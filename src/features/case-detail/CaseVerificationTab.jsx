@@ -33,6 +33,7 @@ export default function CaseVerificationTab({ caseData, canEdit, onAction }) {
   const [result, setResult] = useState(saved.result || '')
   const [note, setNote] = useState(saved.note || '')
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
   const canVerify = canEdit && caseData.status === 'DILAPORKAN'
   const badge = verificationBadge(caseData)
 
@@ -41,7 +42,10 @@ export default function CaseVerificationTab({ caseData, canEdit, onAction }) {
     if (!result) { setError('Pilih hasil verifikasi.'); return }
     if (result === 'LENGKAP' && checks.length !== checklist.length) { setError('Centang semua butir sebelum memilih lengkap.'); return }
     if (result === 'PERLU_DILENGKAPI' && !note.trim()) { setError('Tambahkan catatan yang akan ditampilkan kepada pelapor.'); return }
-    await onAction(() => saveVerification(caseData.id, { checks, result, note }), 'Verifikasi berhasil disimpan.')
+    setBusy(true)
+    try {
+      await onAction(() => saveVerification(caseData.id, { checks, result, note }), 'Verifikasi berhasil disimpan.')
+    } finally { setBusy(false) }
   }
 
   return <section className="card case-tab-card">
@@ -53,6 +57,6 @@ export default function CaseVerificationTab({ caseData, canEdit, onAction }) {
     <div style={{ marginTop: 16 }}><Textarea label="Catatan untuk pelapor (ditampilkan di Cek Status)" id="verification-note" value={note} disabled={!canVerify} placeholder="Contoh: mohon lampirkan bukti tambahan" onChange={(event) => setNote(event.target.value)} /></div>
     {error && <p className="error-text" role="alert">{error}</p>}
     {!canVerify && <p className="muted-copy" style={{ marginTop: 12 }}>{caseData.status === 'DILAPORKAN' ? 'Hanya Satgas penanggung jawab yang dapat mengubah verifikasi.' : 'Verifikasi sudah dicatat dan hanya dapat dibaca.'}</p>}
-    <Button disabled={!canVerify} style={{ marginTop: 16 }} onClick={submit}>Simpan verifikasi</Button>
+    <Button disabled={!canVerify || busy} style={{ marginTop: 16 }} onClick={submit}>{busy ? 'Menyimpan...' : 'Simpan verifikasi'}</Button>
   </section>
 }
