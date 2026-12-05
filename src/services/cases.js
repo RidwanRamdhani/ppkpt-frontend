@@ -438,13 +438,22 @@ export async function createCase(payload) {
   if (!useMock) {
     const reporter = payload.reporter || {}
     const incidents = payload.incidents || []
+    // ReporterInput di backend tidak mengenal contact/relation_to_other dan
+    // menolak field tak dikenal, jadi petakan eksplisit (bukan reportInputPerson).
+    const reporterInput = {
+      name: reporter.name || '',
+      age: reporter.age ? Number(reporter.age) : null,
+      gender: genderCodes[reporter.gender] || reporter.gender || '',
+      category: categoryCodes[reporter.status] || reporter.category || '',
+      id_number: reporter.identity || '',
+      institution: reporter.institution || reporter.campus || '',
+      faculty: reporter.faculty || '',
+      program: reporter.program || '',
+      phone: reporter.contact || '',
+      email: reporter.email || '',
+    }
     const manualPayload = {
-      reporter: {
-        ...reportInputPerson(reporter),
-        age: reporter.age ? Number(reporter.age) : null,
-        phone: reporter.contact || '',
-        email: reporter.email || '',
-      },
+      reporter: reporterInput,
       reporter_is_victim: false,
       victim: reportInputPerson(payload.victim),
       accused: [reportInputPerson(payload.perpetrator)],
