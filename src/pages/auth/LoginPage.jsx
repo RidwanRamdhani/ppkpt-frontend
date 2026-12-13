@@ -13,7 +13,30 @@ import {
 } from '../../services/auth'
 
 function destination(role) {
-  return role === 'SATGAS' ? '/satgas/dashboard' : '/pejabat/kasus'
+  if (role === 'SATGAS') return '/satgas/dashboard'
+  if (role === 'ADMIN') return '/admin/kasus'
+  return '/pejabat/kasus'
+}
+
+const RECOVERY_COMPACT = /^[A-Z2-9]{16}$/
+
+// isRecoveryCodeInput mendeteksi tempelan kode pemulihan (16 karakter dari
+// alfabet bebas ambigu, boleh berspasi/strip) agar tidak dihancurkan oleh
+// pembersihan digit pada kolom TOTP.
+function isRecoveryCodeInput(value) {
+  const compact = value.replace(/[\s-]/g, '').toUpperCase()
+  return RECOVERY_COMPACT.test(compact) && /[A-Z]/.test(compact)
+}
+
+function mfaErrorMessage(error) {
+  if (error?.status === 429) {
+    return 'Terlalu banyak percobaan. Tunggu beberapa saat, lalu masuk ulang.'
+  }
+  if (error?.status === 401) {
+    return 'Kode pemulihan salah atau sudah pernah dipakai. Gunakan kode lain atau masuk ulang.'
+  }
+  if (error?.code === 'VALIDATION_ERROR' && error.message) return error.message
+  return error?.message || 'Verifikasi 2FA gagal.'
 }
 
 export default function LoginPage() {
@@ -103,10 +126,23 @@ export default function LoginPage() {
     event.preventDefault()
     setLoading(true)
     setError('')
+    const code = mfaCode.trim()
+    const recovery = recoveryCode.trim()
     try {
-      const result = challenge.enrollmentRequired
-        ? await enableMFA({ code: mfaCode })
-        : await verifyMFA({ code: mfaCode, recoveryCode })
+      let result
+      if (challenge.enrollmentRequired) {
+        result = await enableMFA({ code })
+      } else {
+        if (code && recovery) {
+          setError('Isi salah satu saja: kode authenticator atau kode pemulihan.')
+          return
+        }
+        if (!code && !recovery) {
+          setError('Masukkan kode authenticator atau kode pemulihan.')
+          return
+        }
+        result = await verifyMFA(recovery ? { recoveryCode: recovery } : { code })
+      }
       if (result.recoveryCodes?.length) {
         setRecoveryCodes(result.recoveryCodes)
         setSessionAfterMFA(result)
@@ -115,10 +151,39 @@ export default function LoginPage() {
       }
       finishLogin(result)
     } catch (submitError) {
-      setError(submitError.message || 'Verifikasi 2FA gagal.')
+      setError(mfaErrorMessage(submitError))
     } finally {
       setLoading(false)
     }
+  }
+
+  function handleMFACodeInput(event) {
+    const value = event.target.value
+    if (!challenge?.enrollmentRequired && isRecoveryCodeInput(value)) {
+      setRecoveryCode(value.trim())
+      setMfaCode('')
+      return
+    }
+    setMfaCode(value.replace(/\D/g, '').slice(0, 6))
+  }
+
+  function downloadRecoveryCodes() {
+    const content = [
+      'Kode pemulihan PPKPT',
+      'Setiap kode hanya dapat dipakai satu kali. Simpan di tempat aman.',
+      '',
+      ...recoveryCodes,
+      '',
+    ].join('\n')
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'ppkpt-kode-pemulihan.txt'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
   }
 
   async function submitNewPassword(event) {
@@ -174,6 +239,10 @@ export default function LoginPage() {
       {recoveryCodes.length > 0 ? <>
         <p>Simpan kode ini di tempat aman. Setiap kode hanya dapat digunakan satu kali.</p>
         <pre className="card" style={{ padding: 16, whiteSpace: 'pre-wrap', userSelect: 'all' }}>{recoveryCodes.join('\n')}</pre>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+          <Button variant="outline" onClick={() => copyValue(recoveryCodes.join('\n'), 'recovery')}>{copied === 'recovery' ? 'Kode tersalin' : 'Salin semua kode'}</Button>
+          <Button variant="outline" onClick={downloadRecoveryCodes}>Unduh sebagai berkas</Button>
+        </div>
         <Button type="submit" style={{ width: '100%', marginTop: 18 }}>Saya sudah menyimpan kode</Button>
       </> : isChangingPassword ? <>
         <p style={{ color: 'var(--muted)', marginBottom: 16 }}>Buat password baru minimal 12 karakter untuk melanjutkan.</p>
@@ -193,8 +262,8 @@ export default function LoginPage() {
             {mfaSetup.otpauthUrl && <Button variant="outline" onClick={() => copyValue(mfaSetup.otpauthUrl, 'uri')}>{copied === 'uri' ? 'Tautan tersalin' : 'Salin tautan otpauth'}</Button>}
           </div>
         </div>}
-        <Input label="Kode authenticator" id="mfa-code" inputMode="numeric" autoComplete="one-time-code" value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, '').slice(0, 6))} required />
-        {!challenge.enrollmentRequired && <div style={{ marginTop: 16 }}><Input label="Atau kode pemulihan" id="recovery-code" autoComplete="one-time-code" value={recoveryCode} onChange={(event) => setRecoveryCode(event.target.value)} /></div>}
+        <Input label="Kode authenticator" id="mfa-code" inputMode="numeric" autoComplete="one-time-code" value={mfaCode} onChange={handleMFACodeInput} placeholder="6 digit atau tempel kode pemulihan" required />
+        {!challenge.enrollmentRequired && <div style={{ marginTop: 16 }}><Input label="Atau kode pemulihan" id="recovery-code" autoComplete="one-time-code" value={recoveryCode} onChange={(event) => setRecoveryCode(event.target.value)} placeholder="XXXX-XXXX-XXXX-XXXX" /></div>}
         <Button type="submit" style={{ width: '100%', marginTop: 18 }} disabled={loading}>{loading ? 'Memeriksa...' : challenge.enrollmentRequired ? 'Aktifkan 2FA' : 'Verifikasi'}</Button>
       </> : <>
         <Input label="Nama pengguna atau email" id="username" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required />

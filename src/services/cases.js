@@ -477,7 +477,6 @@ export async function createCase(payload) {
       reporter_confidential: Boolean(reporter.identityHidden),
       received_at: payload.receivedAt || '',
       officer_note: [payload.officerNote, payload.receivedBy ? `Petugas penerima: ${payload.receivedBy}` : ''].filter(Boolean).join('\n'),
-      take_case: Boolean(payload.assignToMe),
     }
     const formData = new FormData()
     formData.append('payload', JSON.stringify(manualPayload))
@@ -524,15 +523,6 @@ export async function getCase(id) {
     throw error
   }
   return mockResponse(getMutableCaseDetail(id))
-}
-
-export async function takeCase(id, assignedTo = 'Satgas A') {
-  if (!useMock) return apiRequest(`/api/cases/${id}/take`, { method: 'POST' })
-  cases = cases.map((item) => item.id === id ? { ...item, assignedTo } : item)
-  const detail = getMutableCaseDetail(id)
-  detail.assignedTo = assignedTo
-  addActivity(detail, 'Kasus diambil')
-  return mockResponse({ ok: true })
 }
 
 export async function saveVerification(id, payload) {

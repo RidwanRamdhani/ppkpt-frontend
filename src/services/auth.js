@@ -70,9 +70,12 @@ export async function enableMFA(payload) {
 
 export async function verifyMFA(payload) {
   if (useMock) return mockResponse({ role: 'SATGAS', user: { role: 'SATGAS' }, mustChangePassword: false })
+  const body = payload.recoveryCode
+    ? { recovery_code: payload.recoveryCode }
+    : { code: payload.code }
   const result = await apiRequest('/api/auth/2fa/verify', {
     method: 'POST',
-    body: JSON.stringify({ code: payload.code, recovery_code: payload.recoveryCode }),
+    body: JSON.stringify(body),
   })
   const user = normalizeUser(result.user)
   return { role: user.role, user, mustChangePassword: user.mustChangePassword }

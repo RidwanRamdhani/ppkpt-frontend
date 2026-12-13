@@ -83,6 +83,7 @@ function mapStatus(result) {
     stage: result.stage,
     status: result.status,
     statusLabel: result.status_label,
+    progress: result.progress || null,
     deadline: result.deadline || null,
     deadlineLabel,
     noteForReporter: result.note_for_reporter || '',

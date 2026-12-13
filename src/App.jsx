@@ -20,6 +20,8 @@ import OfficialCasesPage from './pages/pejabat/OfficialCasesPage'
 import RecommendationPage from './pages/pejabat/RecommendationPage'
 import OfficialDashboardPage from './pages/pejabat/OfficialDashboardPage'
 import DecisionHistoryPage from './pages/pejabat/DecisionHistoryPage'
+import AdminCasesPage from './pages/admin/AdminCasesPage'
+import AuditLogsPage from './pages/admin/AuditLogsPage'
 
 export default function App() {
   return (
@@ -48,6 +50,11 @@ export default function App() {
         <Route path="/pejabat/kasus/:id" element={<RecommendationPage />} />
         <Route path="/pejabat/dashboard" element={<OfficialDashboardPage />} />
         <Route path="/pejabat/riwayat" element={<DecisionHistoryPage />} />
+      </Route>
+
+      <Route element={<ProtectedRoute allowedRoles={[ROLES.ADMIN]}><StaffLayout /></ProtectedRoute>}>
+        <Route path="/admin/kasus" element={<AdminCasesPage />} />
+        <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

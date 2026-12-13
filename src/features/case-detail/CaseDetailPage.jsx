@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import Button from '../../components/ui/Button'
+import CaseProgress from '../../components/ui/CaseProgress'
 import StatusBadge from '../../components/ui/StatusBadge'
 import CaseConclusionTab from './CaseConclusionTab'
 import CaseDataTab from './CaseDataTab'
@@ -10,7 +10,7 @@ import CaseReferralTab from './CaseReferralTab'
 import CaseReviewTab from './CaseReviewTab'
 import CaseVerificationTab from './CaseVerificationTab'
 import { useAuth } from '../../hooks/useAuth'
-import { getCase, takeCase } from '../../services/cases'
+import { getCase } from '../../services/cases'
 import { assigneeName } from './assignee'
 
 const tabs = [
@@ -127,10 +127,6 @@ export default function CaseDetailPage() {
     } finally { setSaving(false) }
   }
 
-  async function handleTakeCase() {
-    await runAction(() => takeCase(id, session?.user?.teamName || session?.user?.name), 'Kasus berhasil diambil.')
-  }
-
   function retryLoad() {
     setLoading(true)
     reloadCase()
@@ -171,8 +167,10 @@ export default function CaseDetailPage() {
       <div className="case-detail-assignee"><StatusBadge status={caseData.status} /><span>{assigneeName(caseData.assignedTo) || 'Belum ditugaskan'}</span></div>
     </header>
 
+    <CaseProgress progress={caseData.progress} status={caseData.status} />
+
     {error && <div role="alert" className="case-alert case-alert-error">{error}<button type="button" onClick={retryLoad}>Coba lagi</button></div>}
-    {!isOwner && <div className="case-alert case-alert-info">{caseData.assignedTo ? `Kasus ini ditangani ${assigneeName(caseData.assignedTo) || 'anggota Satgas lain'}. Anda dapat melihat detail, tetapi tidak mengubahnya.` : 'Kasus ini belum ditangani oleh anggota Satgas.'}{!caseData.assignedTo && <Button disabled={saving} onClick={handleTakeCase}>{saving ? 'Memproses...' : 'Ambil Kasus'}</Button>}</div>}
+    {!isOwner && <div className="case-alert case-alert-info">{caseData.assignedTo ? `Kasus ini ditangani ${assigneeName(caseData.assignedTo) || 'anggota Satgas lain'}. Anda dapat melihat detail, tetapi tidak mengubahnya.` : 'Kasus ini belum ditugaskan. Admin akan menetapkan penanggung jawab.'}</div>}
     {isOwner && caseData.status === 'SELESAI' && <div className="case-alert case-alert-info">Kasus selesai dan hanya dapat dibaca.</div>}
 
     <div className="case-tabs-scroll">
