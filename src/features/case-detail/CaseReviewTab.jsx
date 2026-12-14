@@ -5,7 +5,7 @@ import Input from '../../components/ui/Input'
 import Select from '../../components/ui/Select'
 import Textarea from '../../components/ui/Textarea'
 import { addCaseEvidence, addExaminationSession, continueReview, saveReview } from '../../services/cases'
-import { useDeadlineCountdown } from '../../utils/deadline'
+import { todayWIB, useDeadlineCountdown } from '../../utils/deadline'
 
 const emptySession = { date: '', partyId: '', party: '', summary: '' }
 const BAI_UPLOAD_STATUSES = ['PENELAAHAN', 'PEMERIKSAAN', 'REKOMENDASI']
@@ -21,7 +21,6 @@ export default function CaseReviewTab({ caseData, canEdit, onAction }) {
   const [showSessionForm, setShowSessionForm] = useState(false)
   const [minutesFiles, setMinutesFiles] = useState([])
   const [error, setError] = useState('')
-  const [actionError, setActionError] = useState('')
   const [busy, setBusy] = useState(false)
 
   const parties = caseData.parties || []
@@ -44,9 +43,8 @@ export default function CaseReviewTab({ caseData, canEdit, onAction }) {
   async function runReviewAction(action, successMessage, onSuccess) {
     if (busy) return false
     setBusy(true)
-    setActionError('')
     try {
-      const saved = await onAction(action, successMessage, setActionError)
+      const saved = await onAction(action, successMessage)
       if (saved) {
         onSuccess?.()
       }
@@ -106,8 +104,6 @@ export default function CaseReviewTab({ caseData, canEdit, onAction }) {
   }
 
   return <div className="case-tab-stack">
-    {actionError && <div role="alert" className="case-alert case-alert-error">{actionError}</div>}
-
     {hasActiveDeadline && <section className="card case-tab-card">
       <header className="case-section-heading"><h2>{deadlineTitle}</h2><span className="deadline-badge" title={dueDate ? `Jatuh tempo ${dueDate}` : undefined}>{deadlineText}</span></header>
       <div className="deadline-track" role="progressbar" aria-label={`Progres ${deadlineTitle.toLowerCase()}`} aria-valuenow={progress} aria-valuemin="0" aria-valuemax="100"><span style={{ width: `${progress}%` }} /></div>
@@ -130,7 +126,7 @@ export default function CaseReviewTab({ caseData, canEdit, onAction }) {
       {!isExamStage && <p className="muted-copy">Sesi pemeriksaan dapat dicatat setelah kasus dilanjutkan ke tahap pemeriksaan.</p>}
       {isExamStage && !canEdit && <p className="muted-copy">Hanya Satgas penanggung jawab yang dapat menambah sesi pemeriksaan.</p>}
       {caseData.review?.sessions?.length ? <div className="table-scroll"><table className="data-table"><thead><tr><th>Tanggal</th><th>Pihak diperiksa</th><th>Pemeriksa</th><th>Ringkasan</th></tr></thead><tbody>{caseData.review.sessions.map((session) => <tr key={session.id}><td>{session.date}</td><td>{session.party}</td><td>{session.reviewer}</td><td>{session.summary}</td></tr>)}</tbody></table></div> : <p className="muted-copy">Belum ada sesi pemeriksaan yang dicatat.</p>}
-      {canExamine && showSessionForm && <form className="case-subform" onSubmit={submitSession}><div className="case-form-grid"><Input label="Tanggal *" id="session-date" type="date" value={sessions.date} onChange={(event) => setSessions((current) => ({ ...current, date: event.target.value }))} /><Select label="Pihak diperiksa *" id="session-party" value={sessions.partyId} disabled={!parties.length} onChange={(event) => {
+      {canExamine && showSessionForm && <form className="case-subform" onSubmit={submitSession}><div className="case-form-grid"><Input label="Tanggal *" id="session-date" type="date" max={todayWIB()} value={sessions.date} onChange={(event) => setSessions((current) => ({ ...current, date: event.target.value }))} /><Select label="Pihak diperiksa *" id="session-party" value={sessions.partyId} disabled={!parties.length} onChange={(event) => {
         const selected = parties.find((party) => String(party.id) === event.target.value)
         setSessions((current) => ({ ...current, partyId: event.target.value, party: selected?.name || '' }))
       }}><option value="">{parties.length ? 'Pilih pihak' : 'Tidak ada pihak terkait'}</option>{parties.map((party) => <option key={party.id} value={party.id}>{party.name} ({party.partyType === 'KORBAN' ? 'Korban' : 'Terlapor'})</option>)}</Select><Textarea label="Ringkasan *" id="session-summary" value={sessions.summary} onChange={(event) => setSessions((current) => ({ ...current, summary: event.target.value }))} /></div>{!parties.length && <p className="muted-copy">Kasus ini belum memiliki pihak yang dapat dipilih untuk sesi pemeriksaan.</p>}{error && <p className="error-text" role="alert">{error}</p>}<Button type="submit" disabled={!parties.length || busy} style={{ marginTop: 12 }}>Simpan sesi</Button></form>}

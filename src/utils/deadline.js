@@ -17,6 +17,17 @@ export function getDaysLeft(dueAt, now = new Date()) {
   return Math.round((wibDayStart(due) - wibDayStart(now)) / DAY_MS)
 }
 
+// todayWIB mengembalikan tanggal kalender WIB (YYYY-MM-DD) agar batas input
+// selaras dengan validasi backend, terlepas dari zona waktu perangkat.
+export function todayWIB() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date())
+}
+
 export function formatDeadlineLabel(daysLeft) {
   if (daysLeft == null) return 'Tidak ada tenggat aktif'
   if (daysLeft < 0) return `Lewat ${Math.abs(daysLeft)} hari`

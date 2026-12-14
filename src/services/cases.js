@@ -7,8 +7,8 @@ const violenceLabels = {
   PSIKIS: 'Psikis',
   PERUNDUNGAN: 'Perundungan',
   SEKSUAL: 'Seksual',
-  DISKRIMINASI_INTOLERANSI: 'Diskriminasi dan intoleransi',
-  KEBIJAKAN_KEKERASAN: 'Kebijakan yang mengandung kekerasan',
+  DISKRIMINASI: 'Diskriminasi dan intoleransi',
+  KEBIJAKAN: 'Kebijakan yang mengandung kekerasan',
 }
 const violenceCodes = Object.fromEntries(Object.entries(violenceLabels).map(([code, label]) => [label, code]))
 const channelLabels = { PORTAL: 'Portal', HOTLINE: 'Hotline', TATAP_MUKA: 'Tatap muka', RUJUKAN: 'Rujukan unit' }
@@ -156,10 +156,20 @@ function normalizeDetail(detail) {
     additionalDescription: detail.additional_description,
     reportedElsewhere: detail.reported_elsewhere,
     reportedTo: detail.reported_to,
-    effortsMade: detail.efforts_made,
     expectation: detail.expectation,
     violationTypes,
     violationType: violationTypes.join(', ') || 'Belum ditentukan',
+    legalBasis: detail.legal_basis || [],
+    evidenceLinks: (detail.evidence_links || []).map((link) => ({
+      ...link,
+      note: link.note || '',
+    })),
+    witnesses: (detail.witnesses || []).map((witness) => ({
+      ...witness,
+      contact: witness.contact || '',
+      involvement: witness.involvement || '',
+      note: witness.note || '',
+    })),
     channel: channelLabels[detail.channel] || detail.channel,
     assignedTo: detail.assigned_to ? { ...detail.assigned_to, id: String(detail.assigned_to.id) } : null,
     createdAt: displayDate(detail.created_at),
@@ -463,12 +473,21 @@ export async function createCase(payload) {
         location: incident.location,
         description: incident.description,
       })),
-      violation_types: (payload.violationTypes || []).map((value) => violenceCodes[value] || value),
-      chronology: incidents.map((incident) => incident.description).filter(Boolean).join('\n'),
+      violation_types: (payload.violationTypes || []).map((value) => value?.id || value),
+      evidence_links: (payload.evidenceLinks || [])
+        .filter((link) => link.url)
+        .map((link) => ({ url: link.url, note: link.note || '' })),
+      witnesses: (payload.witnesses || [])
+        .filter((witness) => witness.name)
+        .map((witness) => ({
+          name: witness.name,
+          contact: witness.contact || '',
+          involvement: witness.involvement || '',
+          note: witness.note || '',
+        })),
       additional_description: payload.officerNote || '',
       reported_elsewhere: false,
       reported_to: '',
-      efforts_made: '',
       expectation: '',
       consent: false,
       consent_text_version: '',

@@ -109,9 +109,8 @@ export default function CaseDetailPage() {
   const isOwner = isAssignedTo(caseData?.assignedTo, session?.user)
   const canEdit = Boolean(isOwner && caseData?.status !== 'SELESAI')
 
-  async function runAction(action, successMessage, onError) {
+  async function runAction(action, successMessage) {
     setSaving(true)
-    setError('')
     setToast(null)
     try {
       const result = await action()
@@ -119,10 +118,7 @@ export default function CaseDetailPage() {
       void refreshInBackground()
       return result ?? true
     } catch (actionError) {
-      const message = actionError.message || 'Perubahan gagal disimpan.'
-      setError(message)
-      showToast(message, 'error')
-      onError?.(message)
+      showToast(actionError.message || 'Perubahan gagal disimpan.', 'error')
       return false
     } finally { setSaving(false) }
   }

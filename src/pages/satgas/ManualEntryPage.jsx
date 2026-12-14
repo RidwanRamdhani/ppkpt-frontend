@@ -6,8 +6,10 @@ import FileUpload from '../../components/ui/FileUpload'
 import Input from '../../components/ui/Input'
 import Select from '../../components/ui/Select'
 import Textarea from '../../components/ui/Textarea'
-import { VIOLATION_TYPES } from '../../constants/options'
+import { useViolationCatalog } from '../../hooks/useViolationCatalog'
 import { createCase } from '../../services/cases'
+
+const newRowId = () => (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `row-${Date.now()}-${Math.random().toString(16).slice(2)}`)
 
 const initialForm = {
   channel: '', receivedAt: '', receivedBy: '', sourceUnit: '',
@@ -15,6 +17,8 @@ const initialForm = {
   victimName: '', victimGender: '', victimStatus: '', victimFaculty: '', victimContact: '',
   perpetratorName: '', perpetratorIdentity: '', perpetratorFaculty: '', perpetratorContact: '',
   incidentDate: '', incidentLocation: '', incidentDescription: '', violationTypes: [],
+  evidenceLinks: [],
+  witnesses: [],
   officerNote: '', assignToMe: false, evidences: [],
 }
 
@@ -23,8 +27,16 @@ export default function ManualEntryPage() {
   const [errors, setErrors] = useState({})
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
+  const violations = useViolationCatalog()
 
   function update(key, value) { setForm((current) => ({ ...current, [key]: value })) }
+  function updateRow(key, index, field, value) {
+    setForm((current) => ({ ...current, [key]: current[key].map((row, i) => i === index ? { ...row, [field]: value } : row) }))
+  }
+  function addRow(key, factory) { setForm((current) => ({ ...current, [key]: [...current[key], factory()] })) }
+  function removeRow(key, index, minimum = 0) {
+    setForm((current) => current[key].length <= minimum ? current : { ...current, [key]: current[key].filter((_, i) => i !== index) })
+  }
 
   async function submit(event) {
     event.preventDefault()
@@ -44,6 +56,8 @@ export default function ManualEntryPage() {
     if (!form.incidentLocation.trim()) nextErrors.incidentLocation = 'Lokasi wajib diisi'
     if (!form.incidentDescription.trim()) nextErrors.incidentDescription = 'Uraian kejadian wajib diisi'
     if (!form.violationTypes.length) nextErrors.violationTypes = 'Pilih minimal satu jenis dugaan'
+    if (form.witnesses.some((witness) => !witness.name.trim())) nextErrors.witnesses = 'Nama saksi wajib diisi pada setiap baris'
+    if (form.evidenceLinks.some((link) => link.url && !/^https?:\/\/[^\s]+$/i.test(link.url.trim()))) nextErrors.evidenceLinks = 'Tautan bukti harus diawali http:// atau https://'
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length) return
 
@@ -68,6 +82,8 @@ export default function ManualEntryPage() {
         perpetrator: { name: form.perpetratorName, identity: form.perpetratorIdentity, faculty: form.perpetratorFaculty, contact: form.perpetratorContact },
         incidents: [{ dateStart: form.incidentDate, location: form.incidentLocation, description: form.incidentDescription }],
         violationTypes: form.violationTypes,
+        evidenceLinks: form.evidenceLinks.filter((link) => link.url).map((link) => ({ url: link.url, note: link.note })),
+        witnesses: form.witnesses.filter((witness) => witness.name).map((witness) => ({ name: witness.name, contact: witness.contact, involvement: witness.involvement, note: witness.note })),
         officerNote: form.officerNote,
         assignToMe: form.assignToMe,
         evidences: form.evidences,
@@ -97,9 +113,15 @@ export default function ManualEntryPage() {
 
       <section className="card manual-section"><h2>4. Terlapor</h2><p style={{ color: 'var(--muted)', margin: '-8px 0 16px' }}>Isi nama atau identifikasi yang diketahui; data identitas lain boleh tidak lengkap.</p><div className={grid}><Input label="Nama / identifikasi terlapor *" id="perpetrator-name" value={form.perpetratorName} error={errors.perpetratorName} onChange={(e) => update('perpetratorName', e.target.value)} /><Input label="NIM / NIP / NIK" id="perpetrator-id" value={form.perpetratorIdentity} onChange={(e) => update('perpetratorIdentity', e.target.value)} /><Input label="Fakultas / unit" id="perpetrator-faculty" value={form.perpetratorFaculty} onChange={(e) => update('perpetratorFaculty', e.target.value)} /><Input label="Nomor kontak" id="perpetrator-contact" value={form.perpetratorContact} onChange={(e) => update('perpetratorContact', e.target.value)} /></div></section>
 
-      <section className="card manual-section"><h2>5. Kejadian</h2><div className={grid}><Input label="Tanggal kejadian *" id="incident-date" type="date" value={form.incidentDate} error={errors.incidentDate} onChange={(e) => update('incidentDate', e.target.value)} /><Input label="Lokasi *" id="incident-location" value={form.incidentLocation} error={errors.incidentLocation} onChange={(e) => update('incidentLocation', e.target.value)} /></div><div style={{ marginTop: 16 }}><Textarea label="Uraian kejadian *" id="incident-description" value={form.incidentDescription} error={errors.incidentDescription} onChange={(e) => update('incidentDescription', e.target.value)} /></div><div style={{ marginTop: 12 }}><b>Jenis dugaan kekerasan *</b><div className="manual-checks">{VIOLATION_TYPES.map((type) => <Checkbox key={type} label={type} checked={form.violationTypes.includes(type)} onChange={(e) => update('violationTypes', e.target.checked ? [...form.violationTypes, type] : form.violationTypes.filter((value) => value !== type))} />)}</div>{errors.violationTypes && <div className="error-text" role="alert">{errors.violationTypes}</div>}</div></section>
+      <section className="card manual-section"><h2>5. Kejadian</h2><div className={grid}><Input label="Tanggal kejadian *" id="incident-date" type="date" value={form.incidentDate} error={errors.incidentDate} onChange={(e) => update('incidentDate', e.target.value)} /><Input label="Lokasi *" id="incident-location" value={form.incidentLocation} error={errors.incidentLocation} onChange={(e) => update('incidentLocation', e.target.value)} /></div><div style={{ marginTop: 16 }}><Textarea label="Uraian kejadian *" id="incident-description" value={form.incidentDescription} error={errors.incidentDescription} onChange={(e) => update('incidentDescription', e.target.value)} /></div><div style={{ marginTop: 12 }}><b>Jenis dugaan kekerasan *</b><div className="manual-checks">{violations.map((item) => <Checkbox key={item.id} label={item.label} checked={form.violationTypes.includes(item.id)} onChange={(e) => update('violationTypes', e.target.checked ? [...form.violationTypes, item.id] : form.violationTypes.filter((value) => value !== item.id))} />)}</div>{errors.violationTypes && <div className="error-text" role="alert">{errors.violationTypes}</div>}</div>
 
-      <section className="card manual-section"><h2>6. Bukti dan catatan</h2><FileUpload files={form.evidences} onChange={(files) => update('evidences', files)} /><div style={{ marginTop: 16 }}><Textarea label="Catatan petugas" id="officer-note" value={form.officerNote} onChange={(e) => update('officerNote', e.target.value)} /></div><Checkbox label="Saya yang menangani kasus ini (Satgas A)" checked={form.assignToMe} onChange={(e) => update('assignToMe', e.target.checked)} />{errors.submit && <div className="error-text" role="alert">{errors.submit}</div>}</section>
+        <p className="muted-copy">Urutan kejadian diambil dari tanggal kejadian dan menjadi dasar berita acara kronologis.</p></section>
+
+      <section className="card manual-section"><h2>6. Bukti, saksi, dan catatan</h2><FileUpload files={form.evidences} onChange={(files) => update('evidences', files)} /><div style={{ marginTop: 16 }}><b>Tautan video bukti (opsional)</b><p className="muted-copy">Gunakan tautan untuk video agar tidak perlu mengunggah berkas besar.</p>{form.evidenceLinks.map((link, index) => <div key={link.id} className={grid} style={{ marginBottom: 10 }}><Input label="URL tautan" placeholder="https://" value={link.url} onChange={(e) => updateRow('evidenceLinks', index, 'url', e.target.value)} /><Input label="Keterangan" value={link.note} onChange={(e) => updateRow('evidenceLinks', index, 'note', e.target.value)} /><Button variant="outline" type="button" style={{ minHeight: 36, padding: '6px 10px', alignSelf: 'end' }} onClick={() => removeRow('evidenceLinks', index)}>Hapus</Button></div>)}{errors.evidenceLinks && <div className="error-text" role="alert">{errors.evidenceLinks}</div>}<Button variant="outline" type="button" onClick={() => addRow('evidenceLinks', () => ({ id: newRowId(), url: '', note: '' }))}>+ Tambah tautan</Button></div>
+
+        <div style={{ marginTop: 16 }}><b>Saksi (opsional)</b>{form.witnesses.map((witness, index) => <div key={witness.id} style={{ marginBottom: 12 }}><div className={grid}><Input label="Nama saksi" value={witness.name} onChange={(e) => updateRow('witnesses', index, 'name', e.target.value)} /><Input label="Kontak" value={witness.contact} onChange={(e) => updateRow('witnesses', index, 'contact', e.target.value)} /><Input label="Keterlibatan" value={witness.involvement} onChange={(e) => updateRow('witnesses', index, 'involvement', e.target.value)} /></div><div style={{ marginTop: 8 }}><Textarea label="Catatan" value={witness.note} onChange={(e) => updateRow('witnesses', index, 'note', e.target.value)} /></div><Button variant="outline" type="button" style={{ minHeight: 36, padding: '6px 10px', marginTop: 8 }} onClick={() => removeRow('witnesses', index)}>Hapus saksi</Button></div>)}{errors.witnesses && <div className="error-text" role="alert">{errors.witnesses}</div>}<Button variant="outline" type="button" onClick={() => addRow('witnesses', () => ({ id: newRowId(), name: '', contact: '', involvement: '', note: '' }))}>+ Tambah saksi</Button></div>
+
+        <div style={{ marginTop: 16 }}><Textarea label="Catatan petugas" id="officer-note" value={form.officerNote} onChange={(e) => update('officerNote', e.target.value)} /></div><Checkbox label="Saya yang menangani kasus ini (Satgas A)" checked={form.assignToMe} onChange={(e) => update('assignToMe', e.target.checked)} />{errors.submit && <div className="error-text" role="alert">{errors.submit}</div>}</section>
 
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}><Link to="/satgas/kasus" className="btn btn-outline" style={{ textDecoration: 'none' }}>Batal</Link><Button type="submit" disabled={loading}>{loading ? 'Menyimpan...' : 'Simpan laporan'}</Button></div>
     </form>

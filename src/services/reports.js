@@ -1,14 +1,6 @@
 import { apiRequest } from './apiClient'
 import { mockResponse } from './mock'
 const useMock = import.meta.env.VITE_USE_MOCK !== 'false'
-const violenceCodes = {
-  Fisik: 'FISIK',
-  Psikis: 'PSIKIS',
-  Perundungan: 'PERUNDUNGAN',
-  Seksual: 'SEKSUAL',
-  'Diskriminasi dan intoleransi': 'DISKRIMINASI_INTOLERANSI',
-  'Kebijakan yang mengandung kekerasan': 'KEBIJAKAN_KEKERASAN',
-}
 const categoryCodes = {
   Mahasiswa: 'MAHASISWA',
   Dosen: 'DOSEN',
@@ -60,12 +52,22 @@ function mapPortalReport(data) {
       location: incident.location,
       description: incident.description,
     })),
-    violation_types: (data.violationTypes || []).map((value) => violenceCodes[value] || value),
-    chronology: data.evidence.chronology || '',
+    violation_types: (data.violationTypes || []).map((value) => value?.id || value),
+    evidence_links: (data.evidenceLinks || []).map((link) => ({
+      url: link.url,
+      note: link.note || '',
+    })),
+    witnesses: (data.witnesses || []).map((witness) => ({
+      name: witness.name,
+      contact: witness.contact || '',
+      involvement: witness.involvement || '',
+      note: witness.note || '',
+    })),
     additional_description: data.evidence.additionalDescription || '',
     reported_elsewhere: Boolean(data.evidence.reportedElsewhere),
-    reported_to: data.evidence.reportedTo || '',
-    efforts_made: data.evidence.effortsMade || '',
+    reported_to: data.evidence.reportedToIsOther
+      ? (data.evidence.reportedToOther || '')
+      : (data.evidence.reportedTo || ''),
     expectation: data.evidence.expectation || '',
     consent: Boolean(data.consent),
     consent_text_version: data.consentVersion || '1.0',

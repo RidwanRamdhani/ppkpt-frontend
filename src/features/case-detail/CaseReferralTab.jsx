@@ -28,7 +28,6 @@ export default function CaseReferralTab({ caseData, canEdit, onAction }) {
     date: caseData.recovery?.date || '',
   })
   const [error, setError] = useState('')
-  const [actionError, setActionError] = useState('')
   const [busy, setBusy] = useState(false)
 
   const recoveryHistory = (caseData.recoveries?.length
@@ -44,9 +43,8 @@ export default function CaseReferralTab({ caseData, canEdit, onAction }) {
   async function runReferralAction(action, successMessage, onSuccess) {
     if (busy) return false
     setBusy(true)
-    setActionError('')
     try {
-      const saved = await onAction(action, successMessage, setActionError)
+      const saved = await onAction(action, successMessage)
       if (saved) {
         onSuccess?.()
       }
@@ -91,8 +89,6 @@ export default function CaseReferralTab({ caseData, canEdit, onAction }) {
   }
 
   return <div className="case-tab-stack">
-    {actionError && <div role="alert" className="case-alert case-alert-error">{actionError}</div>}
-
     <section className="card case-tab-card">
       <h2>Kondisi dan kebutuhan layanan</h2>
       <div className="case-form-grid">

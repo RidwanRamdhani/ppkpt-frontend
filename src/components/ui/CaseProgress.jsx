@@ -17,29 +17,16 @@ export default function CaseProgress({ progress, status }) {
   if (!progress || !Array.isArray(progress.steps) || progress.steps.length === 0) return null
 
   const total = progress.total_step || progress.steps.length
-  const current = Math.min(progress.current_step || 0, total)
-  const percent = total > 0 ? Math.round((current / total) * 100) : 0
 
   return (
     <section aria-label="Kemajuan kasus" style={{ marginTop: 20 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 10 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 12 }}>
         <strong>Kemajuan penanganan</strong>
-        <span style={{ color: 'var(--muted)', fontSize: 13 }}>
-          {percent}%{progress.finished ? ' · selesai' : ''}
-        </span>
+        {progress.finished && <span style={{ color: 'var(--muted)', fontSize: 13 }}>selesai</span>}
       </div>
-      <div
-        style={{ height: 10, borderRadius: 999, background: '#e7e5e4', overflow: 'hidden' }}
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent}
-      >
-        <div style={{ width: `${percent}%`, height: '100%', background: 'var(--accent)', transition: 'width .3s' }} />
-      </div>
-      <ol style={{ listStyle: 'none', padding: 0, margin: '16px 0 0', display: 'grid', gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))`, gap: 8 }}>
+      <ol aria-label="Tahapan penanganan" style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))`, gap: 8 }}>
         {progress.steps.map((step) => (
-          <li key={step.key} style={{ textAlign: 'center', fontSize: 12 }}>
+          <li key={step.key} aria-current={step.state === 'active' ? 'step' : undefined} style={{ textAlign: 'center', fontSize: 12 }}>
             <div
               title={step.state}
               style={{

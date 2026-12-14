@@ -91,11 +91,9 @@ export default function RecommendationPage() {
 
   async function saveDecision(event) {
     event.preventDefault()
-    setError('')
     setToast(null)
     if (!outcome || !date || (outcome !== 'Tidak terbukti' && !sanctionDetail.trim())) {
       const message = outcome === 'Tidak terbukti' ? 'Pilih keputusan dan tanggal keputusan.' : 'Pilih keputusan, tanggal, dan rincian sanksi.'
-      setError(message)
       showToast(message, 'error')
       return
     }
@@ -106,9 +104,7 @@ export default function RecommendationPage() {
       setRecord((current) => ({ ...current, decision, status: decision.status || current.status }))
       showToast('Keputusan berhasil disimpan.')
     } catch (saveError) {
-      const message = saveError.message || 'Keputusan gagal disimpan.'
-      setError(message)
-      showToast(message, 'error')
+      showToast(saveError.message || 'Keputusan gagal disimpan.', 'error')
     } finally { setSaving(false) }
   }
 

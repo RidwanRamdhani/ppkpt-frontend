@@ -8,7 +8,9 @@ const initialData = {
   parties: [{ id: 'party-1', name: '', gender: '', identity: '', campus: '', faculty: '', program: '', contact: '', relation: '' }],
   incidents: [{ id: 'incident-1', dateStart: '', dateEnd: '', location: '', description: '' }],
   violationTypes: [],
-  evidence: { chronology: '', additionalDescription: '', reportedElsewhere: false, reportedTo: '', effortsMade: '', expectation: '', files: [], alreadyReportedWhere: false },
+  evidenceLinks: [],
+  witnesses: [],
+  evidence: { additionalDescription: '', reportedElsewhere: false, reportedTo: '', reportedToIsOther: false, reportedToOther: '', expectation: '', files: [] },
   consent: false,
 }
 
