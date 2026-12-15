@@ -4,11 +4,18 @@ import Button from '../../components/ui/Button'
 import Input from '../../components/ui/Input'
 import Select from '../../components/ui/Select'
 import Textarea from '../../components/ui/Textarea'
+import AnalysisSummary from '../../features/case-detail/AnalysisSummary'
 import { downloadEvidence, getDecisionView, recordDecision } from '../../services/cases'
 
 function formatSize(bytes) {
   if (!bytes) return '—'
   return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
+}
+
+function recommendationText(item) {
+  if (item.label) return item.description ? `${item.label} — ${item.description}` : item.label
+  const legacy = [item.categoryLabel || item.category, item.severityLabel || item.severity].filter(Boolean).join(' · ')
+  return [legacy, item.description].filter(Boolean).join(' — ') || `Rekomendasi #${item.id}`
 }
 
 export default function RecommendationPage() {
@@ -39,7 +46,7 @@ export default function RecommendationPage() {
     getDecisionView(id).then((result) => {
       if (!active) return
       setRecord(result)
-      setOutcome(result.decision?.outcome || (result.conclusion.result === 'TIDAK_TERBUKTI' ? 'Tidak terbukti' : 'Sanksi sesuai rekomendasi'))
+      setOutcome(result.decision?.outcome || (result.conclusion.result === 'TIDAK_TERBUKTI' ? 'Tidak terbukti' : 'Terbukti dengan sanksi'))
       setDate(result.decision?.date || '')
       setSanctionDetail(result.decision?.sanctionDetail || '')
       setError('')
@@ -99,10 +106,9 @@ export default function RecommendationPage() {
     }
     setSaving(true)
     try {
-      const saved = await recordDecision(id, { outcome, date, sanctionDetail })
-      const decision = saved.decision || saved
-      setRecord((current) => ({ ...current, decision, status: decision.status || current.status }))
-      showToast('Keputusan berhasil disimpan.')
+      await recordDecision(id, { outcome, date, sanctionDetail })
+      const refreshed = await refresh()
+      showToast(refreshed ? 'Keputusan berhasil disimpan.' : 'Keputusan berhasil disimpan.')
     } catch (saveError) {
       showToast(saveError.message || 'Keputusan gagal disimpan.', 'error')
     } finally { setSaving(false) }
@@ -113,6 +119,8 @@ export default function RecommendationPage() {
 
   const decisionSaved = Boolean(record.decision)
   const conclusionLabel = record.conclusion.result === 'TERBUKTI' ? 'Terbukti' : 'Tidak terbukti'
+  const recommendations = record.conclusion.recommendations || []
+  const canDecide = record.status === 'REKOMENDASI' && !decisionSaved
 
   return <div className="official-page">
     <Link className="case-back-link" to="/pejabat/kasus">‹ Kembali ke daftar kasus</Link>
@@ -129,9 +137,23 @@ export default function RecommendationPage() {
 
     <section className="card official-summary-grid">
       <div><small>KESIMPULAN</small><span className="official-tag">{conclusionLabel}</span></div>
-      <div><small>KATEGORI</small><strong>{record.conclusion.category || '—'}</strong></div>
-      <div><small>TINGKAT SANKSI</small><strong>{record.conclusion.severity || '—'}</strong></div>
+      <div><small>REKOMENDASI</small><strong>{recommendations.length} tindak lanjut</strong></div>
       {decisionSaved && <div><small>KEPUTUSAN</small><strong>{record.decision.outcome}</strong></div>}
+    </section>
+
+    {record.review && <section className="card official-detail-card">
+      <h2>Hasil penelaahan</h2>
+      <p className="official-summary-grid" style={{ marginBottom: 8 }}><strong>{record.review.resultLabel || record.review.result || '—'}</strong></p>
+      {record.review.note && <p className="official-basis">{record.review.note}</p>}
+    </section>}
+
+    <section className="card official-detail-card">
+      <h2>Rekomendasi dan tindak lanjut</h2>
+      {recommendations.length === 0 ? <p className="official-muted">Belum ada rekomendasi.</p> : <ul className="official-basis">{recommendations.map((item, index) => <li key={item.id || item.followupId || index}>{recommendationText(item)}</li>)}</ul>}
+    </section>
+
+    <section className="card official-detail-card">
+      <AnalysisSummary analyses={record.analyses || []} title="Analisis per terlapor" />
     </section>
 
     <section className="card official-detail-card">
@@ -147,8 +169,19 @@ export default function RecommendationPage() {
     </section>
 
     <section className="card official-detail-card">
-      <h2>Catat keputusan</h2>
-      {decisionSaved ? <div className="notice-box">Keputusan <strong>{record.decision.outcome}</strong> tercatat pada {record.decision.date} oleh {record.decision.officer}.{record.decision.sanctionDetail && <p>Rincian sanksi: {record.decision.sanctionDetail}</p>}</div> : <form onSubmit={saveDecision}><div className="case-form-grid"><Select label="Keputusan *" id="decision-outcome" value={outcome} onChange={(event) => setOutcome(event.target.value)}><option value="">Pilih keputusan</option>{record.conclusion.result === 'TIDAK_TERBUKTI' ? <option value="Tidak terbukti">Tidak terbukti</option> : <><option value="Sanksi sesuai rekomendasi">Sanksi sesuai rekomendasi</option><option value="Tidak terbukti">Tidak terbukti</option></>}</Select><Input label="Tanggal keputusan *" id="decision-date" type="date" value={date} onChange={(event) => setDate(event.target.value)} /></div>{outcome !== 'Tidak terbukti' && <Textarea label="Rincian sanksi *" id="sanction-detail" value={sanctionDetail} onChange={(event) => setSanctionDetail(event.target.value)} style={{ marginTop: 14 }} />}<Button type="submit" disabled={saving} style={{ marginTop: 16 }}>{saving ? 'Menyimpan...' : 'Simpan Keputusan'}</Button></form>}
+      <h2>{decisionSaved ? 'Keputusan Pejabat' : 'Tetapkan keputusan'}</h2>
+      {decisionSaved ? <div className="notice-box">
+        <p>Keputusan <strong>{record.decision.outcome}</strong> tercatat pada {record.decision.date} oleh {record.decision.officer}.</p>
+        {record.decision.sanctionDetail && <p>Rincian sanksi: {record.decision.sanctionDetail}</p>}
+        <p className="official-muted">Ringkasan kasus dan rekomendasi tetap dapat dibaca (hanya-baca) setelah keputusan ditetapkan.</p>
+      </div> : canDecide ? <form onSubmit={saveDecision}>
+        <div className="case-form-grid"><Select label="Keputusan *" id="decision-outcome" value={outcome} onChange={(event) => setOutcome(event.target.value)}><option value="">Pilih keputusan</option>{record.conclusion.result === 'TIDAK_TERBUKTI' ? <option value="Tidak terbukti">Tidak terbukti</option> : <><option value="Terbukti dengan sanksi">Terbukti dengan sanksi</option><option value="Tidak terbukti">Tidak terbukti</option></>}</Select><Input label="Tanggal keputusan *" id="decision-date" type="date" value={date} onChange={(event) => setDate(event.target.value)} /></div>
+        {outcome !== 'Tidak terbukti' && <>
+          <Textarea label="Rincian sanksi *" id="sanction-detail" value={sanctionDetail} placeholder="Tuliskan sanksi yang ditetapkan; dapat disesuaikan dari usulan Satgas" onChange={(event) => setSanctionDetail(event.target.value)} style={{ marginTop: 14 }} />
+          <p className="official-muted" style={{ marginTop: 8 }}>Rincian sanksi dapat disesuaikan dari usulan Satgas, termasuk menyetujui sebagian.</p>
+        </>}
+        <Button type="submit" disabled={saving} style={{ marginTop: 16 }}>{saving ? 'Menyimpan...' : 'Tetapkan Keputusan'}</Button>
+      </form> : <p className="official-muted">Keputusan hanya dapat ditetapkan saat kasus berada pada tahap REKOMENDASI.</p>}
     </section>
     {preview && <div className="case-modal-backdrop" role="presentation" onClick={closePreview}><section role="dialog" aria-modal="true" aria-labelledby="official-evidence-title" className="card case-preview-modal" onClick={(event) => event.stopPropagation()}><h2 id="official-evidence-title">{preview.name}</h2>{preview.mimeType?.startsWith('image/') ? <img src={preview.url} alt={preview.name} style={{ display: 'block', maxWidth: '100%', maxHeight: '65vh', margin: '0 auto' }} /> : preview.mimeType === 'application/pdf' ? <iframe title={`Pratinjau ${preview.name}`} src={preview.url} style={{ width: '100%', height: '60vh', border: '1px solid var(--border)', borderRadius: 8 }} /> : <p className="official-muted">Format berkas ini tidak mendukung pratinjau. Silakan unduh berkas.</p>}<Button variant="outline" style={{ marginTop: 16 }} onClick={closePreview}>Tutup</Button></section></div>}
     {toast && <div className="toast-layer"><div role={toast.type === 'error' ? 'alert' : 'status'} className={`case-alert case-alert-${toast.type === 'error' ? 'error' : 'success'}`}>{toast.message}</div></div>}

@@ -5,6 +5,7 @@ import StatusBadge from '../../components/ui/StatusBadge'
 import CaseConclusionTab from './CaseConclusionTab'
 import CaseDataTab from './CaseDataTab'
 import CaseEvidenceTab from './CaseEvidenceTab'
+import CaseExamTab from './CaseExamTab'
 import CaseHistoryTab from './CaseHistoryTab'
 import CaseReferralTab from './CaseReferralTab'
 import CaseReviewTab from './CaseReviewTab'
@@ -13,15 +14,19 @@ import { useAuth } from '../../hooks/useAuth'
 import { getCase } from '../../services/cases'
 import { assigneeName } from './assignee'
 
-const tabs = [
-  ['data', 'Data laporan'],
-  ['evidence', 'Bukti'],
-  ['verification', 'Verifikasi'],
-  ['review', 'Penelaahan dan pemeriksaan'],
-  ['referrals', 'Rujukan layanan'],
-  ['conclusion', 'Kesimpulan'],
-  ['history', 'Riwayat'],
+// Revisi #15/R22: penelaahan dan pemeriksaan menjadi dua tab terpisah.
+const tabDefs = [
+  { key: 'data', label: 'Data laporan' },
+  { key: 'evidence', label: 'Bukti' },
+  { key: 'verification', label: 'Verifikasi' },
+  { key: 'review', label: 'Penelaahan' },
+  { key: 'exam', label: 'Pemeriksaan' },
+  { key: 'referrals', label: 'Rujukan layanan' },
+  { key: 'conclusion', label: 'Kesimpulan' },
+  { key: 'history', label: 'Riwayat' },
 ]
+
+const EXAM_UNLOCKED_STATUSES = ['PEMERIKSAAN', 'REKOMENDASI', 'KEPUTUSAN', 'PEMANTAUAN', 'SELESAI']
 
 function isAssignedTo(caseAssignee, user) {
   if (!caseAssignee || !user) return false
@@ -106,6 +111,16 @@ export default function CaseDetailPage() {
     }
   }
 
+  const examUnlocked = EXAM_UNLOCKED_STATUSES.includes(caseData?.status)
+  const tabs = tabDefs.map((tab) => ({
+    ...tab,
+    disabled: tab.key === 'exam' && !examUnlocked,
+  }))
+
+  useEffect(() => {
+    if (caseData && activeTab === 'exam' && !examUnlocked) setActiveTab('review')
+  }, [caseData, activeTab, examUnlocked])
+
   const isOwner = isAssignedTo(caseData?.assignedTo, session?.user)
   const canEdit = Boolean(isOwner && caseData?.status !== 'SELESAI')
 
@@ -133,14 +148,18 @@ export default function CaseDetailPage() {
   if (loading) return <p role="status">Memuat detail kasus...</p>
   if (!caseData) return <section className="card case-tab-card"><h1>Detail kasus tidak tersedia</h1><p role="alert">{error}</p><button className="btn btn-outline" type="button" onClick={retryLoad}>Coba lagi</button><Link className="btn btn-outline" to="/satgas/kasus">Kembali ke daftar kasus</Link></section>
 
-  const activeIndex = tabs.findIndex(([key]) => key === activeTab)
-  const selectTab = (key) => setActiveTab(key)
+  const enabledTabs = tabs.filter((tab) => !tab.disabled)
+  const activeIndex = enabledTabs.findIndex((tab) => tab.key === activeTab)
+  const selectTab = (key) => {
+    if (tabs.find((tab) => tab.key === key)?.disabled) return
+    setActiveTab(key)
+  }
   const handleTabKeyDown = (event) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
     event.preventDefault()
-    const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (activeIndex + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length
-    setActiveTab(tabs[nextIndex][0])
-    window.requestAnimationFrame(() => document.getElementById(`case-tab-${tabs[nextIndex][0]}`)?.focus())
+    const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? enabledTabs.length - 1 : (activeIndex + (event.key === 'ArrowRight' ? 1 : -1) + enabledTabs.length) % enabledTabs.length
+    setActiveTab(enabledTabs[nextIndex].key)
+    window.requestAnimationFrame(() => document.getElementById(`case-tab-${enabledTabs[nextIndex].key}`)?.focus())
   }
 
   const panels = {
@@ -148,6 +167,7 @@ export default function CaseDetailPage() {
     evidence: <CaseEvidenceTab caseData={caseData} canEdit={canEdit} onAction={runAction} />,
     verification: <CaseVerificationTab caseData={caseData} canEdit={canEdit} onAction={runAction} />,
     review: <CaseReviewTab caseData={caseData} canEdit={canEdit} onAction={runAction} />,
+    exam: <CaseExamTab caseData={caseData} canEdit={canEdit} onAction={runAction} />,
     referrals: <CaseReferralTab caseData={caseData} canEdit={canEdit} onAction={runAction} />,
     conclusion: <CaseConclusionTab caseData={caseData} canEdit={canEdit} onAction={runAction} />,
     history: <CaseHistoryTab caseData={caseData} />,
@@ -171,11 +191,16 @@ export default function CaseDetailPage() {
 
     <div className="case-tabs-scroll">
       <div className="case-tabs" role="tablist" aria-label="Bagian detail kasus">
-        {tabs.map(([key, label]) => <button key={key} id={`case-tab-${key}`} type="button" role="tab" aria-selected={activeTab === key} aria-controls={`case-tab-panel-${key}`} tabIndex={activeTab === key ? 0 : -1} onClick={() => selectTab(key)} onKeyDown={handleTabKeyDown}>{label}</button>)}
+        {tabs.map(({ key, label, disabled }) => <button key={key} id={`case-tab-${key}`} type="button" role="tab" aria-selected={activeTab === key} aria-controls={`case-tab-panel-${key}`} aria-disabled={disabled || undefined} disabled={disabled} title={disabled ? 'Terkunci sampai penelaahan selesai' : undefined} tabIndex={activeTab === key ? 0 : -1} onClick={() => selectTab(key)} onKeyDown={handleTabKeyDown}>{label}</button>)}
       </div>
     </div>
+    {!examUnlocked && <div className="case-alert case-alert-info" role="note">
+      {caseData.status === 'PENELAAHAN'
+        ? "Tahap pemeriksaan terkunci. Simpan hasil penelaahan dan klik 'Lanjut ke pemeriksaan' untuk membukanya."
+        : 'Tahap pemeriksaan terkunci sampai penelaahan selesai.'}
+    </div>}
     {saving && <p className="case-saving-label" role="status">Menyimpan perubahan...</p>}
-    {tabs.map(([key]) => <div key={key} id={`case-tab-panel-${key}`} role="tabpanel" aria-labelledby={`case-tab-${key}`} hidden={activeTab !== key}>
+    {tabs.map(({ key }) => <div key={key} id={`case-tab-panel-${key}`} role="tabpanel" aria-labelledby={`case-tab-${key}`} hidden={activeTab !== key}>
       {panels[key]}
     </div>)}
 

@@ -42,13 +42,13 @@ export default function DecisionHistoryPage() {
 
   return <div className="official-page">
     <header className="official-page-header"><h1>Riwayat Keputusan Kasus</h1><p>Ringkasan keputusan yang sudah dicatat oleh pejabat.</p></header>
-    {!loading && !error && <div className="official-history-summary"><div className="card"><span>Total keputusan</span><strong>{total}</strong></div><div className="card"><span>Sanksi sesuai rekomendasi</span><strong>{summary.sanctions}</strong></div><div className="card"><span>Tidak terbukti</span><strong>{summary.notProven}</strong></div></div>}
+    {!loading && !error && <div className="official-history-summary"><div className="card"><span>Total keputusan</span><strong>{total}</strong></div><div className="card"><span>Terbukti dengan sanksi</span><strong>{summary.sanctions}</strong></div><div className="card"><span>Tidak terbukti</span><strong>{summary.notProven}</strong></div></div>}
     <section className="card official-table-card">
       <h2>Filter riwayat</h2>
       <div className="official-history-filters">
         <Input aria-label="Cari kode tiket" placeholder="Cari kode tiket" inputMode="numeric" value={filters.search} onChange={(event) => updateFilter('search', event.target.value.replace(/\D/g, ''))} />
         <Input aria-label="Tanggal keputusan" type="date" value={filters.date} onChange={(event) => updateFilter('date', event.target.value)} />
-        <Select aria-label="Status keputusan" value={filters.status} onChange={(event) => updateFilter('status', event.target.value)}><option value="">Semua status</option><option value="Sanksi sesuai rekomendasi">Sanksi sesuai rekomendasi</option><option value="Tidak terbukti">Tidak terbukti</option></Select>
+        <Select aria-label="Status keputusan" value={filters.status} onChange={(event) => updateFilter('status', event.target.value)}><option value="">Semua status</option><option value="Terbukti dengan sanksi">Terbukti dengan sanksi</option><option value="Tidak terbukti">Tidak terbukti</option></Select>
       </div>
       {error && <div role="alert" className="case-alert case-alert-error">{error}<button type="button" onClick={() => { setLoading(true); setReload((value) => value + 1) }}>Coba lagi</button></div>}
       {loading ? <p role="status" className="official-empty">Memuat riwayat keputusan...</p> : items.length === 0 ? <p className="official-empty">Belum ada riwayat yang sesuai dengan filter.</p> : <div className="table-scroll"><table className="data-table"><thead><tr><th>Tanggal</th><th>Kode tiket</th><th>Keputusan</th><th>Tindak lanjut</th></tr></thead><tbody>{items.map((item) => <tr key={`${item.caseNumber}-${item.date}`}><td>{item.date}</td><td>{item.caseNumber}</td><td>{item.outcome}</td><td>{item.followUp}</td></tr>)}</tbody></table></div>}

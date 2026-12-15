@@ -13,3 +13,35 @@ export const REPORTED_TO_OPTIONS = [
   'Kepolisian',
   'Lainnya',
 ]
+
+// Revisi #10/R18: hasil penelaahan hanya dua nilai. Label dipakai seragam di
+// dropdown form dan detail kasus.
+export const REVIEW_RESULTS = [
+  { value: 'DILANJUTKAN', label: 'Dilanjutkan ke pemeriksaan' },
+  { value: 'DITUTUP', label: 'Ditutup (tidak dilanjutkan)' },
+]
+export const REVIEW_RESULT_LABELS = Object.fromEntries(REVIEW_RESULTS.map((item) => [item.value, item.label]))
+
+// Revisi #17: tipe pihak yang diperiksa pada sesi pemeriksaan.
+export const EXAM_TYPES = [
+  { value: 'TERLAPOR', label: 'Terlapor' },
+  { value: 'KORBAN', label: 'Korban' },
+  { value: 'SAKSI', label: 'Saksi' },
+  { value: 'AHLI', label: 'Ahli' },
+]
+export const EXAM_TYPE_LABELS = Object.fromEntries(EXAM_TYPES.map((item) => [item.value, item.label]))
+
+// Pemetaan parties.category -> sanctions.actor_role (default teknis Fase 3).
+export const ACTOR_ROLE_BY_CATEGORY = {
+  MAHASISWA: 'MAHASISWA',
+  DOSEN: 'DOSEN_NON_ASN',
+  TENAGA_KEPENDIDIKAN: 'TENDIK_NON_ASN',
+  LAINNYA: 'MITRA',
+}
+
+export const recommendationLabels = {
+  ADMINISTRATIF: 'Administratif',
+  AKADEMIK: 'Akademik',
+  KEPEGAWAIAN: 'Kepegawaian',
+}
+export const severityLabels = { RINGAN: 'Ringan', SEDANG: 'Sedang', BERAT: 'Berat' }

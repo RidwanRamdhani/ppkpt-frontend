@@ -1,5 +1,7 @@
 import { apiRequest } from './apiClient'
 import { mockResponse } from './mock'
+import { REVIEW_RESULT_LABELS, recommendationLabels, severityLabels } from '../constants/options'
+import { FALLBACK_ETHICS, FALLBACK_FACTORS, FALLBACK_FOLLOWUPS, FALLBACK_SANCTIONS, FALLBACK_VIOLATIONS } from './master'
 
 const useMock = import.meta.env.VITE_USE_MOCK !== 'false'
 const violenceLabels = {
@@ -21,16 +23,13 @@ const categoryCodes = {
 }
 const genderCodes = { Perempuan: 'PEREMPUAN', 'Laki-laki': 'LAKI_LAKI', Lainnya: 'LAINNYA' }
 const genderLabels = Object.fromEntries(Object.entries(genderCodes).map(([label, code]) => [code, label]))
-const decisionLabels = { SANKSI: 'Sanksi sesuai rekomendasi', TIDAK_TERBUKTI: 'Tidak terbukti' }
+const decisionLabels = { SANKSI: 'Terbukti dengan sanksi', TIDAK_TERBUKTI: 'Tidak terbukti' }
 const decisionCodes = Object.fromEntries(Object.entries(decisionLabels).map(([code, label]) => [label, code]))
-const recommendationLabels = { ADMINISTRATIF: 'Administratif', AKADEMIK: 'Akademik', KEPEGAWAIAN: 'Kepegawaian' }
 const recommendationCodes = Object.fromEntries(Object.entries(recommendationLabels).map(([code, label]) => [label, code]))
-const severityLabels = { RINGAN: 'Ringan', SEDANG: 'Sedang', BERAT: 'Berat' }
 const severityCodes = Object.fromEntries(Object.entries(severityLabels).map(([code, label]) => [label, code]))
 const referralLabels = { PSIKOLOGIS: 'Psikologis', HUKUM: 'Hukum', MEDIS: 'Medis', PERLINDUNGAN: 'Perlindungan' }
 const referralCodes = Object.fromEntries(Object.entries(referralLabels).map(([code, label]) => [label, code]))
 const recoveryLabels = { PEMANTAUAN: 'Pemantauan', EVALUASI: 'Evaluasi', PENCEGAHAN: 'Pencegahan' }
-const recoveryCodes = Object.fromEntries(Object.entries(recoveryLabels).map(([code, label]) => [label, code]))
 
 function displayDate(value) {
   return value ? String(value).slice(0, 10) : ''
@@ -73,8 +72,94 @@ function normalizeDecision(decision) {
     outcome,
     date: displayDate(decision.decided_at || decision.date),
     officer: memberName(decision.official) || decision.officer || '—',
-    sanctionDetail: decision.sanction_detail || '',
-    followUp: decision.status === 'SELESAI' ? 'Kasus ditutup' : decision.status === 'PEMANTAUAN' ? 'Pemantauan sanksi' : '',
+    sanctionDetail: decision.sanction_detail || decision.sanctionDetail || '',
+    followUp: decision.status === 'SELESAI' ? 'Kasus ditutup' : decision.status === 'PEMANTAUAN' ? 'Pemantauan sanksi (legasi)' : '',
+  }
+}
+
+function normalizeRecommendation(item = {}) {
+  return {
+    ...item,
+    id: item.id != null ? String(item.id) : item.id,
+    followupId: item.followup_id || item.followupId || '',
+    label: item.label || '',
+    categoryCode: item.category || '',
+    severityCode: item.severity || '',
+    categoryLabel: recommendationLabels[item.category] || item.category || '',
+    severityLabel: severityLabels[item.severity] || item.severity || '',
+    description: item.description || '',
+  }
+}
+
+function normalizeFactor(factor = {}) {
+  return {
+    ...factor,
+    id: factor.id || factor.factor_id || factor.factorId || '',
+    factorId: factor.factor_id || factor.factorId || factor.id || '',
+    kind: factor.kind || '',
+    label: factor.label || '',
+    evidenceRequired: Boolean(factor.evidence_required ?? factor.evidenceRequired),
+    evidenceNote: factor.evidence_note || factor.evidenceNote || '',
+    clause: factor.clause || null,
+  }
+}
+
+function normalizeFollowup(followup = {}) {
+  return {
+    ...followup,
+    id: followup.id || followup.followup_id || followup.followupId || '',
+    outcome: followup.outcome || '',
+    label: followup.label || '',
+    clause: followup.clause || null,
+  }
+}
+
+function normalizeAnalysis(item = {}) {
+  const factors = (item.factors || []).map(normalizeFactor)
+  const followups = (item.followups || []).map(normalizeFollowup)
+  const followupIds = item.followup_ids || item.followupIds || followups.map((followup) => followup.id)
+  const sanctions = (item.sanctions?.length ? item.sanctions : (item.sanction ? [item.sanction] : [])).map((sanction) => ({ ...sanction }))
+  const rawSanctionIds = item.sanction_ids || item.sanctionIds || (item.sanction_id ? [item.sanction_id] : item.sanctionId ? [item.sanctionId] : sanctions.map((sanction) => sanction.id))
+  const sanctionIds = Array.from(new Set(rawSanctionIds.filter(Boolean)))
+  const primarySanction = sanctions[0] || item.sanction || null
+  return {
+    ...item,
+    id: item.id != null ? String(item.id) : '',
+    partyId: item.party_id != null ? String(item.party_id) : (item.partyId != null ? String(item.partyId) : ''),
+    partyName: item.party_name || item.party?.name || item.partyName || '',
+    partyCategory: item.party_category || item.party?.category || item.partyCategory || '',
+    outcome: item.outcome || '',
+    track: item.track || '',
+    violationId: item.violation_id || item.violationId || '',
+    violationLabel: item.violation_label || item.violationLabel || '',
+    ethicsViolationId: item.ethics_violation_id || item.ethicsViolationId || '',
+    ethicsViolationLabel: item.ethics_violation_label || item.ethicsViolationLabel || '',
+    sanctionId: sanctionIds[0] || item.sanction_id || item.sanctionId || '',
+    sanction: primarySanction,
+    sanctionIds,
+    sanctions: sanctions.length > 0 ? sanctions : (primarySanction ? [primarySanction] : []),
+    deliberationNote: item.deliberation_note || item.deliberationNote || '',
+    masterVersionId: item.master_version_id || item.masterVersionId || '',
+    reviewStatus: item.review_status || item.reviewStatus || item.legal_basis?.review_status || '',
+    legalBasis: item.legal_basis || item.legalBasis || null,
+    factors,
+    followups,
+    followupIds,
+    createdBy: item.created_by || item.createdBy || null,
+    createdAt: displayDate(item.created_at || item.createdAt),
+    updatedAt: displayDate(item.updated_at || item.updatedAt),
+  }
+}
+
+function normalizeReview(reviewNote = {}) {
+  return {
+    result: reviewNote.result || '',
+    resultLabel: reviewNote.result_label || reviewNote.resultLabel || REVIEW_RESULT_LABELS[reviewNote.result] || '',
+    summary: [reviewNote.victim_identified, reviewNote.witness_identified, reviewNote.initial_evidence_note].filter(Boolean).join('\n'),
+    victimIdentified: reviewNote.victim_identified || '',
+    witnessIdentified: reviewNote.witness_identified || '',
+    initialEvidenceNote: reviewNote.initial_evidence_note || '',
+    hasNote: Boolean(reviewNote.victim_identified || reviewNote.witness_identified || reviewNote.initial_evidence_note),
   }
 }
 
@@ -136,13 +221,8 @@ function normalizeDetail(detail) {
   const reporter = detail.reporter || {}
   const latestVerification = detail.verifications?.[detail.verifications.length - 1]
   const reviewNote = detail.review_note || {}
-  const latestRecovery = detail.recoveries?.[detail.recoveries.length - 1]
   const latestDelivery = detail.deliveries?.[detail.deliveries.length - 1]
-  const conclusionRecommendations = (detail.recommendations || []).map((item) => ({
-    ...item,
-    category: recommendationLabels[item.category] || item.category,
-    severity: severityLabels[item.severity] || item.severity,
-  }))
+  const conclusionRecommendations = (detail.recommendations || []).map(normalizeRecommendation)
 
   return {
     ...detail,
@@ -214,17 +294,20 @@ function normalizeDetail(detail) {
       violationType: violationTypes[0] || '',
     },
     review: {
-      summary: [reviewNote.victim_identified, reviewNote.witness_identified, reviewNote.initial_evidence_note].filter(Boolean).join('\n'),
+      ...normalizeReview(reviewNote),
       sessions: (detail.sessions || []).map((session) => ({
         id: String(session.id),
         date: session.session_date,
+        sessionDate: session.session_date,
         party: session.participants?.map((participant) => participant.party_name).filter(Boolean).join(', ') || '—',
         reviewer: session.examiner?.name || '—',
         summary: session.summary,
-        participants: session.participants,
+        participants: session.participants || [],
       })),
       examDueDays: detail.deadline?.days_left ?? null,
     },
+    sessions: detail.sessions || [],
+    analyses: (detail.analyses || []).map(normalizeAnalysis),
     referrals: (detail.referrals || []).map((referral) => ({
       id: String(referral.id),
       service: referralLabels[referral.service_type] || referral.service_type,
@@ -233,15 +316,16 @@ function normalizeDetail(detail) {
       createdAt: referral.referral_date,
       note: referral.notes,
     })),
-    recovery: latestRecovery ? {
-      status: recoveryLabels[latestRecovery.type] || latestRecovery.type,
-      note: latestRecovery.note,
-      date: displayDate(latestRecovery.recorded_at),
-    } : { status: 'Pemantauan', note: '', date: '' },
+    recoveries: (detail.recoveries || []).map((item) => ({
+      ...item,
+      recorded_at: displayDate(item.recorded_at),
+      typeLabel: recoveryLabels[item.type] || item.type,
+      recorder: memberName(item.created_by) || '—',
+    })),
     conclusion: {
       result: detail.conclusion?.result || '',
-      category: conclusionRecommendations[0]?.category || '',
-      severity: conclusionRecommendations[0]?.severity || '',
+      category: conclusionRecommendations[0]?.categoryLabel || '',
+      severity: conclusionRecommendations[0]?.severityLabel || '',
       basis: detail.conclusion?.summary || '',
       submitted: detail.conclusion?.submission_status === 'DIAJUKAN',
       recommendations: conclusionRecommendations,
@@ -310,16 +394,23 @@ function createCaseDetail(record) {
       { id: `attachment-${record.id}`, originalName: 'Lampiran pemeriksaan.pdf', mimeType: 'application/pdf', sizeBytes: 800000, uploadedBy: record.assignedTo || 'Satgas A', uploadedAt: '04/10/2026', category: 'LAMPIRAN' },
     ] : [],
     verification: { checks: [], result: '', note: '', violationType: record.violationType },
-    review: { summary: '', sessions: [], examDueDays: record.daysLeft },
+    review: { result: '', resultLabel: '', summary: '', victimIdentified: '', witnessIdentified: '', initialEvidenceNote: '', hasNote: false, sessions: [], examDueDays: record.daysLeft },
+    parties: [
+      { id: 1, partyType: 'TERLAPOR', party_type: 'TERLAPOR', name: 'Budi Terlapor', gender: 'Laki-laki', category: 'MAHASISWA', status: 'Mahasiswa', institution: 'Telkom University', faculty: 'Informatika', contact: '0812xxxxxx03', relation: 'Teman satu kelas' },
+      { id: 2, partyType: 'KORBAN', party_type: 'KORBAN', name: 'Dina Korban', gender: 'Perempuan', category: 'MAHASISWA', status: 'Mahasiswa', institution: 'Telkom University', faculty: 'Informatika', contact: '0813xxxxxx02', relation: 'Teman satu kelas' },
+    ],
+    witnesses: [
+      { id: 1, name: 'Saksi Laporan', contact: '0812xxxxxx09', involvement: 'Melihat kejadian', note: '' },
+    ],
+    analyses: [],
     caseCondition: 'TIDAK_DARURAT',
     referrals: [],
-    recovery: { status: 'Belum dipantau', note: '' },
     recoveries: [],
     conclusion: hasRecommendation
-      ? { result: record.status === 'KEPUTUSAN' && record.id === '20481098' ? 'TIDAK_TERBUKTI' : 'TERBUKTI', category: 'Administratif', severity: 'Sedang', basis: 'Berdasarkan hasil penelaahan dan sesi pemeriksaan, Satgas menilai keterangan para pihak dan bukti yang dilampirkan saling bersesuaian.', submitted: true }
-      : { result: '', category: '', severity: '', basis: '', submitted: false },
+      ? { result: record.status === 'KEPUTUSAN' && record.id === '20481098' ? 'TIDAK_TERBUKTI' : 'TERBUKTI', category: 'Administratif', severity: 'Sedang', basis: 'Berdasarkan hasil penelaahan dan sesi pemeriksaan, Satgas menilai keterangan para pihak dan bukti yang dilampirkan saling bersesuaian.', submitted: true, recommendations: record.id === '20481098' ? [{ id: 'legacy-1', categoryCode: 'ADMINISTRATIF', severityCode: 'SEDANG', categoryLabel: 'Administratif', severityLabel: 'Sedang', description: 'Pemulihan nama baik' }] : [{ id: 'legacy-1', categoryCode: 'ADMINISTRATIF', severityCode: 'SEDANG', categoryLabel: 'Administratif', severityLabel: 'Sedang', description: 'Teguran tertulis' }] }
+      : { result: '', category: '', severity: '', basis: '', submitted: false, recommendations: [] },
     decision: hasDecision ? {
-      outcome: record.id === '20481098' ? 'Tidak terbukti' : 'Sanksi sesuai rekomendasi',
+      outcome: record.id === '20481098' ? 'Tidak terbukti' : 'Terbukti dengan sanksi',
       date: '2026-10-15',
       officer: 'Pejabat',
       followUp: record.id === '20481098' ? 'Kasus ditutup' : 'Pemantauan sanksi',
@@ -492,7 +583,7 @@ export async function createCase(payload) {
       consent: false,
       consent_text_version: '',
       channel: channelCodes[payload.channel] || payload.channel,
-      referral_unit: payload.sourceUnit || '',
+      referral_unit: (payload.sourceUnit || '').trim(),
       reporter_confidential: Boolean(reporter.identityHidden),
       received_at: payload.receivedAt || '',
       officer_note: [payload.officerNote, payload.receivedBy ? `Petugas penerima: ${payload.receivedBy}` : ''].filter(Boolean).join('\n'),
@@ -563,12 +654,22 @@ export async function saveVerification(id, payload) {
 
 export async function saveReview(id, payload) {
   if (!useMock) return apiRequest(`/api/cases/${id}/review`, { method: 'POST', body: JSON.stringify({
-    victim_identified: '',
-    witness_identified: '',
-    initial_evidence_note: payload.summary || '',
+    result: payload.result || '',
+    victim_identified: payload.victim_identified ?? payload.victimIdentified ?? '',
+    witness_identified: payload.witness_identified ?? payload.witnessIdentified ?? '',
+    initial_evidence_note: payload.initial_evidence_note ?? payload.summary ?? '',
   }) })
   return updateMockCase(id, (detail) => {
-    detail.review = { ...detail.review, ...payload }
+    const summary = payload.initial_evidence_note ?? payload.summary ?? detail.review?.summary ?? ''
+    detail.review = {
+      ...detail.review,
+      ...payload,
+      result: payload.result || '',
+      resultLabel: REVIEW_RESULT_LABELS[payload.result] || '',
+      summary,
+      initialEvidenceNote: payload.initial_evidence_note ?? payload.summary ?? '',
+      hasNote: Boolean(summary || detail.review?.victimIdentified || detail.review?.witnessIdentified),
+    }
     addActivity(detail, 'Penelaahan diperbarui')
   })
 }
@@ -581,8 +682,18 @@ export async function continueReview(id) {
       error.status = 409
       throw error
     }
-    if (!detail.review?.summary) {
+    if (!detail.review?.hasNote && !detail.review?.summary) {
       const error = new Error('Catat hasil penelaahan sebelum melanjutkan ke pemeriksaan.')
+      error.status = 409
+      throw error
+    }
+    if (detail.review?.result === 'DITUTUP') {
+      const error = new Error('Hasil penelaahan DITUTUP — gunakan penutupan kasus, atau ubah hasil penelaahan dahulu.')
+      error.status = 409
+      throw error
+    }
+    if (detail.review?.result !== 'DILANJUTKAN') {
+      const error = new Error('Simpan hasil penelaahan sebagai DILANJUTKAN sebelum melanjutkan ke pemeriksaan.')
       error.status = 409
       throw error
     }
@@ -595,20 +706,51 @@ export async function continueReview(id) {
   })
 }
 
-export async function addExaminationSession(id, payload) {
-  if (!useMock) return apiRequest(`/api/cases/${id}/sessions`, { method: 'POST', body: JSON.stringify({
-    session_date: payload.date,
-    summary: payload.summary,
-    participants: [{ party_id: Number(payload.partyId), role: 'DIPERIKSA' }],
-  }) })
+export async function closeReview(id, payload) {
+  if (!useMock) return apiRequest(`/api/cases/${id}/review/close`, { method: 'POST', body: JSON.stringify({ reason: payload?.reason || '' }) })
   return updateMockCase(id, (detail) => {
+    if (detail.status !== 'PENELAAHAN') {
+      const error = new Error('Kasus hanya dapat ditutup dari tahap PENELAAHAN.')
+      error.status = 409
+      throw error
+    }
+    if (!String(payload?.reason || '').trim()) {
+      const error = new Error('Alasan tidak melanjutkan kasus wajib diisi.')
+      error.status = 422
+      throw error
+    }
+    detail.status = 'SELESAI'
+    cases = cases.map((item) => item.id === id ? { ...item, status: 'SELESAI' } : item)
+    addActivity(detail, `Kasus ditutup dari penelaahan: ${payload.reason}`)
+  })
+}
+
+export async function addExaminationSession(id, payload) {
+  if (!useMock) {
+    const participant = payload.source === 'witness'
+      ? { witness_id: Number(payload.witnessId), exam_type: 'SAKSI' }
+      : { party_id: Number(payload.partyId), exam_type: payload.examType }
+    if (payload.role?.trim()) participant.role = payload.role.trim()
+    return apiRequest(`/api/cases/${id}/sessions`, { method: 'POST', body: JSON.stringify({
+      session_date: payload.date,
+      summary: payload.summary,
+      participants: [participant],
+    }) })
+  }
+  return updateMockCase(id, (detail) => {
+    const participant = payload.source === 'witness'
+      ? { exam_type: 'SAKSI', party_type: 'SAKSI', party_name: payload.party || 'Saksi laporan', role: payload.role || 'SAKSI' }
+      : { exam_type: payload.examType, party_type: payload.examType, party_name: payload.party || 'Pihak kasus', role: payload.role || payload.examType }
     detail.review.sessions.push({
-      ...payload,
       id: `session-${Date.now()}`,
-      party: payload.party,
+      date: payload.date,
+      sessionDate: payload.date,
+      summary: payload.summary,
       reviewer: 'Satgas A',
+      party: participant.party_name,
+      participants: [participant],
     })
-    addActivity(detail, `Sesi pemeriksaan ditambahkan: ${payload.party}`)
+    addActivity(detail, `Sesi pemeriksaan ditambahkan: ${participant.party_name}`)
   })
 }
 
@@ -656,41 +798,186 @@ export async function addReferral(id, payload) {
   })
 }
 
-export async function saveRecovery(id, payload) {
-  if (!useMock) return apiRequest(`/api/cases/${id}/recovery`, { method: 'POST', body: JSON.stringify({
-    type: recoveryCodes[payload.status] || payload.status,
-    note: payload.note || '',
-    recorded_at: payload.date,
-  }) })
-  return updateMockCase(id, (detail) => {
-    const assignee = typeof detail.assignedTo === 'object' ? detail.assignedTo?.name : detail.assignedTo
-    detail.recoveries = [...(detail.recoveries || []), {
-      id: `recovery-${Date.now()}`,
-      type: recoveryCodes[payload.status] || payload.status,
-      note: payload.note || '',
-      recorded_at: payload.date,
-      created_by: { name: assignee || 'Satgas A' },
-    }]
-    detail.recovery = { ...detail.recovery, ...payload }
-    addActivity(detail, 'Pemantauan pemulihan diperbarui')
+function mockAnalysisView(payload, existing) {
+  const partyId = Number(payload.party_id ?? payload.partyId)
+  const violation = FALLBACK_VIOLATIONS.find((item) => item.id === payload.violation_id)
+  const ethics = FALLBACK_ETHICS.find((item) => item.id === payload.ethics_violation_id)
+  const rawSanctionIds = payload.sanction_ids ?? payload.sanctionIds ?? (payload.sanction_id ? [payload.sanction_id] : payload.sanctionId ? [payload.sanctionId] : [])
+  const sanctionIds = Array.from(new Set(rawSanctionIds.filter(Boolean)))
+  const sanctions = sanctionIds.map((id) => {
+    const definition = FALLBACK_SANCTIONS.find((item) => item.id === id)
+    if (!definition) return null
+    return { id: definition.id, actor_role: definition.actor_role, level: definition.level, label: definition.label, authority: definition.authority, track: definition.track, clause: definition.clause || null }
+  }).filter(Boolean)
+  const sanction = sanctions[0] || null
+  const factors = (payload.factors || []).map((factor) => {
+    const factorId = factor.factor_id ?? factor.factorId ?? factor.id
+    const definition = FALLBACK_FACTORS.find((item) => item.id === factorId)
+    return {
+      id: factorId,
+      factor_id: factorId,
+      kind: definition?.kind || '',
+      label: definition?.label || factorId,
+      evidence_required: definition?.evidence_required ?? true,
+      evidence_note: factor.evidence_note ?? factor.evidenceNote ?? '',
+      evidenceNote: factor.evidence_note ?? factor.evidenceNote ?? '',
+      clause: definition?.clause || null,
+    }
+  })
+  const followupIds = payload.followup_ids ?? payload.followupIds ?? []
+  const followups = followupIds.map((id) => {
+    const definition = FALLBACK_FOLLOWUPS.find((item) => item.id === id)
+    return { id, outcome: definition?.outcome || payload.outcome || '', label: definition?.label || id, clause: definition?.clause || null }
+  })
+  const legalBasis = violation
+    ? { violation_id: violation.id, violation_label: violation.label, clause: { id: violation.id, locator: violation.clause?.locator || '', summary: violation.description || '', kind: 'VIOLATION' }, regulation_id: 'PM55', regulation_title: 'Permendikbudristek tentang Pencegahan dan Penanganan Kekerasan di Lingkungan Perguruan Tinggi', regulation_number: '55/2024', version_id: 'PM55_V1', review_status: 'PENDING_LEGAL_APPROVAL' }
+    : ethics
+      ? { ethics_violation_id: ethics.id, ethics_violation_label: ethics.label, clause: { id: ethics.id, locator: ethics.clause?.locator || '', summary: ethics.clause?.summary || ethics.label, kind: 'ETHICS' }, regulation_id: 'TELU_ETIK_MHS', regulation_title: ethics.regulation_title || 'Pedoman Kode Etik Mahasiswa', regulation_number: ethics.regulation_number || '', version_id: ethics.version_id || 'TELU_ETIK_MHS_V1', review_status: 'PENDING_LEGAL_APPROVAL' }
+      : null
+  return {
+    id: existing?.id || `analysis-${Date.now()}`,
+    party_id: partyId,
+    partyId: String(partyId),
+    outcome: payload.outcome,
+    track: payload.track,
+    violation_id: payload.violation_id || '',
+    violation_label: violation?.label || '',
+    ethics_violation_id: payload.ethics_violation_id || '',
+    ethics_violation_label: ethics?.label || '',
+    sanction_id: sanctionIds[0] || '',
+    sanction,
+    sanction_ids: sanctionIds,
+    sanctions,
+    deliberation_note: payload.deliberation_note || '',
+    master_version_id: payload.master_version_id || legalBasis?.version_id || 'PM55_V1',
+    review_status: legalBasis?.review_status || 'PENDING_LEGAL_APPROVAL',
+    legal_basis: legalBasis,
+    factors,
+    followups,
+    followup_ids: followupIds,
+    created_by: { id: 1, name: 'Satgas A' },
+    created_at: existing?.created_at || new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  }
+}
+
+function normalizeAnalysesPayload(result) {
+  return {
+    ...result,
+    analyses: (result.analyses || []).map(normalizeAnalysis),
+    terlapor: (result.terlapor || []).map((item) => ({
+      ...item,
+      partyId: String(item.party_id ?? item.partyId ?? ''),
+      party_id: item.party_id ?? item.partyId,
+    })),
+  }
+}
+
+export async function getAnalyses(caseId) {
+  if (!useMock) {
+    const result = await apiRequest(`/api/cases/${caseId}/analyses`)
+    return normalizeAnalysesPayload(result)
+  }
+  const detail = getMutableCaseDetail(caseId)
+  const analyses = (detail.analyses || []).map(normalizeAnalysis)
+  const terlapor = (detail.parties || [])
+    .filter((party) => party.partyType === 'TERLAPOR' || party.party_type === 'TERLAPOR')
+    .map((party) => ({
+      party_id: party.id,
+      partyId: String(party.id),
+      name: party.name || '',
+      category: party.category || '',
+      analyzed: analyses.some((analysis) => String(analysis.partyId) === String(party.id)),
+    }))
+  const analyzedCount = terlapor.filter((item) => item.analyzed).length
+  return mockResponse({
+    analyses,
+    terlapor,
+    analyzed_count: analyzedCount,
+    total_terlapor: terlapor.length,
+    complete: analyzedCount === terlapor.length,
+  })
+}
+
+export async function saveAnalysis(caseId, payload) {
+  const rawSanctionIds = payload.sanction_ids ?? payload.sanctionIds ?? (payload.sanction_id ? [payload.sanction_id] : payload.sanctionId ? [payload.sanctionId] : [])
+  const sanctionIds = Array.from(new Set(rawSanctionIds.filter(Boolean)))
+  if (!useMock) {
+    const view = await apiRequest(`/api/cases/${caseId}/analyses`, { method: 'PUT', body: JSON.stringify({
+      party_id: Number(payload.party_id ?? payload.partyId),
+      outcome: payload.outcome,
+      track: payload.track,
+      violation_id: payload.violation_id ?? payload.violationId ?? '',
+      ethics_violation_id: payload.ethics_violation_id ?? payload.ethicsViolationId ?? '',
+      sanction_ids: sanctionIds,
+      deliberation_note: payload.deliberation_note ?? payload.deliberationNote ?? '',
+      master_version_id: payload.master_version_id ?? payload.masterVersionId ?? '',
+      factors: (payload.factors || []).map((factor) => ({
+        factor_id: factor.factor_id ?? factor.factorId ?? factor.id,
+        evidence_note: factor.evidence_note ?? factor.evidenceNote ?? '',
+      })),
+      followup_ids: payload.followup_ids ?? payload.followupIds ?? [],
+    }) })
+    return normalizeAnalysis(view)
+  }
+  return updateMockCase(caseId, (detail) => {
+    if (detail.status !== 'PEMERIKSAAN') {
+      const error = new Error('Analisis hanya dapat disimpan saat status PEMERIKSAAN.')
+      error.status = 409
+      throw error
+    }
+    const list = detail.analyses || []
+    const partyId = Number(payload.party_id ?? payload.partyId)
+    const existing = list.find((item) => String(item.party_id ?? item.partyId) === String(partyId))
+    const next = mockAnalysisView(payload, existing)
+    detail.analyses = existing
+      ? list.map((item) => String(item.party_id ?? item.partyId) === String(partyId) ? next : item)
+      : [...list, next]
+    addActivity(detail, `Analisis terlapor ${partyId} disimpan`)
   })
 }
 
 export async function saveConclusion(id, payload) {
   if (!useMock) {
-    const isProven = payload.result === 'TERBUKTI'
+    const recommendations = (payload.recommendations || []).map((rec) => {
+      if (rec.followup_id || rec.followupId) return { followup_id: rec.followup_id || rec.followupId }
+      return {
+        category: rec.category || recommendationCodes[rec.categoryLabel] || rec.categoryCode || '',
+        severity: rec.severity || severityCodes[rec.severityLabel] || rec.severityCode || '',
+        description: rec.description || '',
+      }
+    })
     return apiRequest(`/api/cases/${id}/conclusion`, { method: 'POST', body: JSON.stringify({
       result: payload.result,
       summary: payload.basis || '',
-      recommendations: isProven ? [{
-        category: recommendationCodes[payload.category] || payload.category,
-        severity: severityCodes[payload.severity] || payload.severity,
-        description: '',
-      }] : [],
+      recommendations,
     }) })
   }
   return updateMockCase(id, (detail) => {
-    detail.conclusion = { ...detail.conclusion, ...payload, submitted: false }
+    const recommendations = (payload.recommendations || []).map((rec) => {
+      if (rec.followup_id || rec.followupId) {
+        const id = rec.followup_id || rec.followupId
+        const definition = FALLBACK_FOLLOWUPS.find((item) => item.id === id)
+        return { id: `rec-${id}`, followupId: id, followup_id: id, label: definition?.label || id, outcome: definition?.outcome || '', description: '' }
+      }
+      return {
+        id: rec.id || `legacy-${Date.now()}`,
+        categoryCode: rec.category || rec.categoryCode || recommendationCodes[rec.categoryLabel] || '',
+        severityCode: rec.severity || rec.severityCode || severityCodes[rec.severityLabel] || '',
+        categoryLabel: recommendationLabels[rec.category || rec.categoryCode] || rec.categoryLabel || '',
+        severityLabel: severityLabels[rec.severity || rec.severityCode] || rec.severityLabel || '',
+        description: rec.description || '',
+      }
+    })
+    detail.conclusion = {
+      ...detail.conclusion,
+      result: payload.result,
+      basis: payload.basis || '',
+      recommendations,
+      category: recommendations[0]?.categoryLabel || '',
+      severity: recommendations[0]?.severityLabel || '',
+      submitted: false,
+    }
     addActivity(detail, 'Draf kesimpulan disimpan')
   })
 }
@@ -709,11 +996,13 @@ export async function saveDelivery(id, payload) {
   if (!useMock) return apiRequest(`/api/cases/${id}/delivery`, { method: 'POST', body: JSON.stringify({
     delivered_to: payload.recipient,
     delivered_at: payload.date,
-    name_restored: false,
+    name_restored: Boolean(payload.nameRestored),
     note: payload.method || '',
   }) })
   return updateMockCase(id, (detail) => {
     detail.delivery = { ...payload, recordedAt: new Date().toISOString() }
+    detail.deliveries = [...(detail.deliveries || []), { id: `delivery-${Date.now()}`, delivered_to: payload.recipient, delivered_at: payload.date, name_restored: Boolean(payload.nameRestored), note: payload.method || '' }]
+    detail.can_close = detail.decision?.outcome === 'Tidak terbukti' ? Boolean(payload.nameRestored) || Boolean(detail.delivery?.nameRestored) : true
     addActivity(detail, 'Penyampaian hasil keputusan dicatat')
   })
 }
@@ -727,10 +1016,20 @@ export async function closeCase(id) {
   })
 }
 
+function normalizeDecisionReview(review) {
+  if (!review) return null
+  return {
+    result: review.result || '',
+    resultLabel: review.result_label || review.resultLabel || REVIEW_RESULT_LABELS[review.result] || '',
+    note: review.note || [review.victim_identified, review.witness_identified, review.initial_evidence_note].filter(Boolean).join('\n'),
+  }
+}
+
 export async function getDecisionView(id) {
   if (!useMock) {
     const result = await apiRequest(`/api/cases/${id}/decision-view`)
-    const recommendation = result.conclusion.recommendations?.[0]
+    const recommendations = (result.conclusion.recommendations || []).map(normalizeRecommendation)
+    const first = recommendations[0]
     return {
       id: String(result.id),
       caseNumber: result.case_number,
@@ -739,12 +1038,15 @@ export async function getDecisionView(id) {
       reportedAt: displayDate(result.created_at),
       assignedTo: memberName(result.assigned_to) || 'Belum ada',
       status: result.status,
+      review: normalizeDecisionReview(result.review),
+      analyses: (result.analyses || []).map(normalizeAnalysis),
       conclusion: {
         result: result.conclusion.result,
-        category: recommendationLabels[recommendation?.category] || '',
-        severity: severityLabels[recommendation?.severity] || '',
+        category: first?.categoryLabel || '',
+        severity: first?.severityLabel || '',
         basis: result.conclusion.summary,
-        submittedAt: displayDate(result.submitted_at),
+        submittedAt: displayDate(result.submitted_at || result.conclusion.submitted_at),
+        recommendations,
       },
       attachments: (result.evidences || []).map((evidence) => ({
         id: String(evidence.id),
@@ -755,7 +1057,7 @@ export async function getDecisionView(id) {
         uploadedAt: displayDate(evidence.uploaded_at),
         category: evidence.category,
       })),
-      decision: null,
+      decision: result.decision ? normalizeDecision({ ...result.decision, status: result.status }) : null,
     }
   }
   const detail = getMutableCaseDetail(id)
@@ -769,6 +1071,7 @@ export async function getDecisionView(id) {
     .map(({ id: evidenceId, originalName, mimeType, sizeBytes, uploadedBy, uploadedAt, category }) => ({
       id: evidenceId, originalName, mimeType, sizeBytes, uploadedBy, uploadedAt, category,
     }))
+  const recommendations = (detail.conclusion.recommendations || []).map(normalizeRecommendation)
   return mockResponse({
     id: detail.id,
     caseNumber: detail.caseNumber,
@@ -777,15 +1080,22 @@ export async function getDecisionView(id) {
     reportedAt: detail.createdAt,
     assignedTo: detail.assignedTo,
     status: detail.status,
+    review: detail.review ? normalizeDecisionReview({
+      result: detail.review.result,
+      result_label: detail.review.resultLabel,
+      note: detail.review.summary,
+    }) : null,
+    analyses: (detail.analyses || []).map(normalizeAnalysis),
     conclusion: {
       result: detail.conclusion.result,
       category: detail.conclusion.category,
       severity: detail.conclusion.severity,
       basis: detail.conclusion.basis,
       submittedAt: '2026-10-10',
+      recommendations,
     },
     attachments: evidenceAttachments,
-    decision: detail.decision,
+    decision: normalizeDecision({ ...detail.decision, status: detail.status }),
   })
 }
 
@@ -809,9 +1119,11 @@ export async function recordDecision(id, payload) {
       date: payload.date,
       officer: 'Pejabat',
       sanctionDetail: payload.sanctionDetail || '',
-      followUp: payload.outcome === 'Tidak terbukti' ? 'Kasus ditutup' : 'Pemantauan sanksi',
+      followUp: 'Menunggu penyampaian hasil',
+      status: 'KEPUTUSAN',
     }
-    detail.status = payload.outcome === 'Tidak terbukti' ? 'SELESAI' : 'PEMANTAUAN'
+    detail.status = 'KEPUTUSAN'
+    detail.can_close = false
     cases = cases.map((item) => item.id === id ? { ...item, status: detail.status } : item)
     addActivity(detail, 'Keputusan pejabat dicatat', 'Pejabat')
   })
@@ -868,7 +1180,7 @@ export async function getDecisionHistory(filters = {}) {
     .map((item, index) => {
       const detail = getMutableCaseDetail(item.id)
       const decision = detail.decision || {
-        outcome: index % 2 ? 'Tidak terbukti' : 'Sanksi sesuai rekomendasi',
+        outcome: index % 2 ? 'Tidak terbukti' : 'Terbukti dengan sanksi',
         date: `2026-10-${String(15 - index).padStart(2, '0')}`,
         officer: 'Pejabat',
         followUp: index % 2 ? 'Kasus ditutup' : 'Pemantauan sanksi',

@@ -42,6 +42,7 @@ export default function ManualEntryPage() {
     event.preventDefault()
     const nextErrors = {}
     if (!form.channel) nextErrors.channel = 'Pilih kanal laporan'
+    if (form.channel === 'Rujukan unit' && !form.sourceUnit.trim()) nextErrors.sourceUnit = 'Unit / pihak perujuk wajib diisi untuk kanal rujukan unit.'
     if (!form.receivedAt) nextErrors.receivedAt = 'Tanggal diterima wajib diisi'
     if (!form.receivedBy.trim()) nextErrors.receivedBy = 'Petugas penerima wajib diisi'
     if (!form.reporterName.trim()) nextErrors.reporterName = 'Nama pelapor wajib diisi untuk pencatatan rahasia'
@@ -67,7 +68,7 @@ export default function ManualEntryPage() {
         channel: form.channel,
         receivedAt: form.receivedAt,
         receivedBy: form.receivedBy,
-        sourceUnit: form.sourceUnit,
+        sourceUnit: form.sourceUnit.trim(),
         reporter: {
           identityHidden: form.reporterIdentityHidden,
           name: form.reporterName,
@@ -91,7 +92,44 @@ export default function ManualEntryPage() {
       setResult(saved)
       setErrors({})
     } catch (error) {
-      setErrors({ submit: error.message || 'Laporan manual gagal disimpan.' })
+      const fieldMap = {
+        channel: 'channel',
+        referral_unit: 'sourceUnit',
+        received_at: 'receivedAt',
+        'reporter.name': 'reporterName',
+        'reporter.age': 'reporterAge',
+        'reporter.gender': 'reporterGender',
+        'reporter.category': 'reporterStatus',
+        'reporter.institution': 'reporterInstitution',
+        'reporter.phone': 'reporterContact',
+        'reporter.email': 'reporterEmail',
+        'victim.name': 'victimName',
+        'victim.gender': 'victimGender',
+        'victim.category': 'victimStatus',
+        'victim.faculty': 'victimFaculty',
+        'victim.contact': 'victimContact',
+        'accused[0].name': 'perpetratorName',
+        'accused[0].id_number': 'perpetratorIdentity',
+        'accused[0].faculty': 'perpetratorFaculty',
+        'accused[0].contact': 'perpetratorContact',
+        'incidents[0].date_start': 'incidentDate',
+        'incidents[0].location': 'incidentLocation',
+        'incidents[0].description': 'incidentDescription',
+        violation_types: 'violationTypes',
+        evidence_links: 'evidenceLinks',
+        witnesses: 'witnesses',
+        evidences: 'submit',
+      }
+      const nextErrors = {}
+      const details = []
+      for (const [field, message] of Object.entries(error.fields || {})) {
+        const target = fieldMap[field] || fieldMap[field.replace(/\[\d+\]/g, '[0]')] || 'submit'
+        nextErrors[target] = message
+        details.push(message)
+      }
+      const baseMessage = error.message || 'Laporan manual gagal disimpan.'
+      nextErrors.submit = details.length > 0 ? `${baseMessage} ${details.join(' ')}` : baseMessage
+      setErrors(nextErrors)
     } finally { setLoading(false) }
   }
 
@@ -105,7 +143,7 @@ export default function ManualEntryPage() {
   return <div style={{ display: 'grid', gap: 18 }}>
     <header><h1 style={{ fontSize: 28, margin: 0 }}>Input Manual</h1><p style={{ color: 'var(--muted)', marginTop: 4 }}>Untuk laporan yang masuk lewat hotline, tatap muka, atau rujukan unit.</p></header>
     <form onSubmit={submit} style={{ display: 'grid', gap: 14 }}>
-      <section className="card manual-section"><h2>1. Sumber laporan</h2><div className={grid}><Select label="Kanal masuk *" id="manual-channel" value={form.channel} error={errors.channel} onChange={(e) => update('channel', e.target.value)}><option value="">Pilih kanal</option>{['Hotline', 'Tatap muka', 'Rujukan unit'].map((value) => <option key={value}>{value}</option>)}</Select><Input label="Tanggal diterima *" id="received-at" type="date" value={form.receivedAt} error={errors.receivedAt} onChange={(e) => update('receivedAt', e.target.value)} /><Input label="Petugas penerima *" id="received-by" placeholder="Nama petugas" value={form.receivedBy} error={errors.receivedBy} onChange={(e) => update('receivedBy', e.target.value)} /><Input label="Unit / pihak perujuk (jika rujukan)" id="source-unit" placeholder="Contoh: Fakultas Informatika" value={form.sourceUnit} onChange={(e) => update('sourceUnit', e.target.value)} /></div></section>
+      <section className="card manual-section"><h2>1. Sumber laporan</h2><div className={grid}><Select label="Kanal masuk *" id="manual-channel" value={form.channel} error={errors.channel} onChange={(e) => update('channel', e.target.value)}><option value="">Pilih kanal</option>{['Hotline', 'Tatap muka', 'Rujukan unit'].map((value) => <option key={value}>{value}</option>)}</Select><Input label="Tanggal diterima *" id="received-at" type="date" value={form.receivedAt} error={errors.receivedAt} onChange={(e) => update('receivedAt', e.target.value)} /><Input label="Petugas penerima *" id="received-by" placeholder="Nama petugas" value={form.receivedBy} error={errors.receivedBy} onChange={(e) => update('receivedBy', e.target.value)} /><Input label="Unit / pihak perujuk (jika rujukan)" id="source-unit" placeholder="Contoh: Fakultas Informatika" value={form.sourceUnit} error={errors.sourceUnit} onChange={(e) => update('sourceUnit', e.target.value)} /></div></section>
 
       <section className="card manual-section"><h2>2. Pelapor</h2><Checkbox label="Rahasiakan identitas pelapor dari tampilan kasus" checked={form.reporterIdentityHidden} onChange={(e) => update('reporterIdentityHidden', e.target.checked)} /><p className="muted-copy">Identitas tetap dicatat dengan akses terbatas agar laporan bisa ditangani.</p><div className={grid}><Input label="Nama pelapor *" id="reporter-name" value={form.reporterName} error={errors.reporterName} onChange={(e) => update('reporterName', e.target.value)} /><Input label="Usia *" id="reporter-age" type="number" min="15" max="100" value={form.reporterAge} error={errors.reporterAge} onChange={(e) => update('reporterAge', e.target.value)} /><Select label="Jenis kelamin *" id="reporter-gender" value={form.reporterGender} error={errors.reporterGender} onChange={(e) => update('reporterGender', e.target.value)}><option value="">Pilih</option><option>Perempuan</option><option>Laki-laki</option><option>Lainnya</option></Select><Select label="Status *" id="reporter-status" value={form.reporterStatus} error={errors.reporterStatus} onChange={(e) => update('reporterStatus', e.target.value)}><option value="">Pilih status</option>{identityStatuses.map((value) => <option key={value}>{value}</option>)}</Select><Input label="Institusi *" id="reporter-institution" value={form.reporterInstitution} error={errors.reporterInstitution} onChange={(e) => update('reporterInstitution', e.target.value)} /><Input label="Nomor WhatsApp *" id="reporter-contact" placeholder="08..." value={form.reporterContact} error={errors.reporterContact} onChange={(e) => update('reporterContact', e.target.value)} /><Input label="Email (opsional)" id="reporter-email" type="email" value={form.reporterEmail} onChange={(e) => update('reporterEmail', e.target.value)} /></div></section>
 
