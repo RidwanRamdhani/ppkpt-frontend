@@ -20,11 +20,13 @@ function mapPerson(person = {}) {
     program: person.program || '',
     contact: person.contact || '',
     relation_to_other: person.relation || '',
+    birth_info: person.birth || '',
   }
 }
 
 // ReporterInput di backend tidak mengenal contact/relation_to_other
 // (backend menolak field tak dikenal), jadi pelapor dipetakan terpisah.
+// birth_info dan relation_to_victim opsional, untuk Berita Acara.
 function mapReporter(person = {}) {
   return {
     name: person.name || '',
@@ -37,12 +39,15 @@ function mapReporter(person = {}) {
     program: person.program || '',
     phone: person.whatsapp || '',
     email: person.email || '',
+    birth_info: person.birth || '',
+    relation_to_victim: person.relationToVictim || '',
   }
 }
 
 function mapPortalReport(data) {
   return {
-    reporter: mapReporter(data.reporter),
+    // Hubungan dengan korban hanya relevan bila pelapor bukan korban.
+    reporter: { ...mapReporter(data.reporter), ...(data.reporterIsVictim ? { relation_to_victim: '' } : {}) },
     reporter_is_victim: Boolean(data.reporterIsVictim),
     victim: data.reporterIsVictim ? null : mapPerson(data.victim),
     accused: (data.parties || []).map(mapPerson),
@@ -51,6 +56,7 @@ function mapPortalReport(data) {
       date_end: incident.dateEnd || '',
       location: incident.location,
       description: incident.description,
+      time_info: incident.time || '',
     })),
     violation_types: (data.violationTypes || []).map((value) => value?.id || value),
     evidence_links: (data.evidenceLinks || []).map((link) => ({

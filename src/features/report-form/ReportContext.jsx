@@ -2,11 +2,11 @@ import { useMemo, useState } from 'react'
 import { ReportContext } from './reportContextValue'
 
 const initialData = {
-  reporter: { name: '', age: '', gender: '', status: '', identity: '', campus: 'Telkom University', faculty: '', program: '', whatsapp: '', email: '' },
+  reporter: { name: '', age: '', gender: '', status: '', identity: '', campus: 'Telkom University', faculty: '', program: '', whatsapp: '', email: '', birth: '', relationToVictim: '' },
   reporterIsVictim: false,
-  victim: { name: '', gender: '', status: '', faculty: '', program: '', contact: '', relation: '' },
-  parties: [{ id: 'party-1', name: '', gender: '', identity: '', campus: '', faculty: '', program: '', contact: '', relation: '' }],
-  incidents: [{ id: 'incident-1', dateStart: '', dateEnd: '', location: '', description: '' }],
+  victim: { name: '', gender: '', status: '', faculty: '', program: '', contact: '', relation: '', birth: '' },
+  parties: [{ id: 'party-1', name: '', gender: '', identity: '', campus: '', faculty: '', program: '', contact: '', relation: '', birth: '' }],
+  incidents: [{ id: 'incident-1', dateStart: '', dateEnd: '', time: '', location: '', description: '' }],
   violationTypes: [],
   evidenceLinks: [],
   witnesses: [],

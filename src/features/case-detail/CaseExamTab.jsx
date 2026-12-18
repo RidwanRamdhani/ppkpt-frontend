@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react'
 import Button from '../../components/ui/Button'
-import FileUpload from '../../components/ui/FileUpload'
 import Input from '../../components/ui/Input'
 import Select from '../../components/ui/Select'
 import Textarea from '../../components/ui/Textarea'
 import { EXAM_TYPE_LABELS, EXAM_TYPES } from '../../constants/options'
-import { addCaseEvidence, addExaminationSession } from '../../services/cases'
+import { addExaminationSession, downloadEvidence, saveMinutes } from '../../services/cases'
+import MinutesGenerator from './MinutesGenerator'
 import { todayWIB, useDeadlineCountdown } from '../../utils/deadline'
 
 const emptySession = { date: '', examType: 'TERLAPOR', source: 'party', partyId: '', witnessId: '', role: '', summary: '' }
-const BAI_UPLOAD_STATUSES = ['PENELAAHAN', 'PEMERIKSAAN', 'REKOMENDASI']
+const BAI_WRITABLE_STATUSES = ['PENELAAHAN', 'PEMERIKSAAN', 'REKOMENDASI']
 
 function formatSize(bytes) {
   if (!bytes) return '—'
@@ -23,14 +23,15 @@ function partyId(party) {
 export default function CaseExamTab({ caseData, canEdit, onAction }) {
   const [sessions, setSessions] = useState(emptySession)
   const [showSessionForm, setShowSessionForm] = useState(false)
-  const [minutesFiles, setMinutesFiles] = useState([])
+  const [showMinutes, setShowMinutes] = useState(false)
+  const [downloadingId, setDownloadingId] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     setSessions(emptySession)
     setShowSessionForm(false)
-    setMinutesFiles([])
+    setShowMinutes(false)
     setError('')
   }, [caseData.id])
 
@@ -39,7 +40,7 @@ export default function CaseExamTab({ caseData, canEdit, onAction }) {
   const status = caseData.status
   const isExamStage = status === 'PEMERIKSAAN'
   const canExamine = canEdit && isExamStage
-  const canUploadMinutes = canEdit && BAI_UPLOAD_STATUSES.includes(status)
+  const canGenerateMinutes = canEdit && BAI_WRITABLE_STATUSES.includes(status)
   const baiFiles = (caseData.evidences || []).filter((file) => file.category === 'BAI')
   const sessionList = caseData.review?.sessions || []
 
@@ -98,17 +99,34 @@ export default function CaseExamTab({ caseData, canEdit, onAction }) {
     )
   }
 
-  async function uploadMinutes() {
-    if (!canUploadMinutes || minutesFiles.length === 0) return
-    await runExamAction(
-      async () => {
-        const formData = new FormData()
-        minutesFiles.forEach((file) => formData.append('evidences', file))
-        await addCaseEvidence(caseData.id, formData, 'BAI')
-      },
-      'Berita acara berhasil diunggah.',
-      () => setMinutesFiles([]),
+  // saveGeneratedMinutes menyimpan berita acara hasil generate sebagai berkas
+  // BAI lalu memuat ulang detail kasus.
+  async function saveGeneratedMinutes(minutes) {
+    const ok = await runExamAction(
+      () => saveMinutes(caseData.id, minutes),
+      'Berita acara berhasil dibuat dan disimpan.',
     )
+    return Boolean(ok)
+  }
+
+  async function downloadMinutes(file) {
+    setDownloadingId(file.id)
+    setError('')
+    try {
+      const blob = await downloadEvidence(caseData.id, file.id)
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = file.originalName || 'Berita-Acara.pdf'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (downloadError) {
+      setError(downloadError.message || 'Berita acara gagal diunduh.')
+    } finally {
+      setDownloadingId('')
+    }
   }
 
   return <div className="case-tab-stack">
@@ -201,13 +219,19 @@ export default function CaseExamTab({ caseData, canEdit, onAction }) {
     </section>
 
     <section className="card case-tab-card">
-      <h2>Berita acara investigasi</h2>
-      {canUploadMinutes
-        ? <><FileUpload files={minutesFiles} onChange={setMinutesFiles} label="Unggah Berita Acara" disabled={busy} /><Button disabled={minutesFiles.length === 0 || busy} style={{ marginTop: 12 }} onClick={uploadMinutes}>Simpan Berita Acara</Button></>
-        : <p className="muted-copy">Berita acara tidak dapat ditambahkan pada tahap kasus ini.</p>}
+      <header className="case-section-heading">
+        <h2>Berita acara pengaduan</h2>
+        {canGenerateMinutes && <Button onClick={() => setShowMinutes(true)} disabled={busy}>Generate Berita Acara</Button>}
+      </header>
+      {canGenerateMinutes
+        ? <p className="muted-copy">Berita acara dibuat otomatis dari data laporan sesuai format BAP Satgas. Lengkapi data yang belum tersimpan, pratinjau, lalu simpan.</p>
+        : <p className="muted-copy">{canEdit ? 'Berita acara tidak dapat dibuat pada tahap kasus ini.' : 'Hanya Satgas penanggung jawab yang dapat membuat berita acara.'}</p>}
+      {error && !showSessionForm && <p className="error-text" role="alert">{error}</p>}
       {baiFiles.length > 0
-        ? <div style={{ marginTop: 16 }}><h3 style={{ fontSize: 15 }}>Berita acara tersimpan</h3><div className="evidence-list">{baiFiles.map((file) => <div className="evidence-row" key={file.id}><div><strong>{file.originalName}</strong><small>{file.uploadedAt} · {formatSize(file.sizeBytes)}</small></div></div>)}</div></div>
-        : <p className="muted-copy" style={{ marginTop: 12 }}>Belum ada berita acara yang diunggah.</p>}
+        ? <div style={{ marginTop: 16 }}><h3 style={{ fontSize: 15 }}>Berita acara tersimpan</h3><div className="evidence-list">{baiFiles.map((file) => <div className="evidence-row" key={file.id}><div><strong>{file.originalName}</strong><small>{file.uploadedAt} · {formatSize(file.sizeBytes)}</small></div><div className="evidence-actions"><Button variant="outline" onClick={() => downloadMinutes(file)} disabled={downloadingId === file.id}>{downloadingId === file.id ? 'Mengunduh...' : 'Unduh'}</Button></div></div>)}</div></div>
+        : <p className="muted-copy" style={{ marginTop: 12 }}>Belum ada berita acara.</p>}
     </section>
+
+    {showMinutes && <MinutesGenerator caseId={caseData.id} caseNumber={caseData.caseNumber} onSave={saveGeneratedMinutes} onClose={() => setShowMinutes(false)} />}
   </div>
 }

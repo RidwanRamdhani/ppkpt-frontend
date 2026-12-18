@@ -343,6 +343,67 @@ button, a, input, select, textarea { outline-offset: 3px; }
 .admin-history-list li strong { display: block; }
 .admin-history-list li span { color: var(--muted); font-size: 12px; }
 .admin-history-list li p { margin: 4px 0 0; color: #57534e; font-size: 13px; }
+/* Penugasan + Surat Tugas (admin) */
+.admin-assign-modal-wide { width: min(980px, 100%); }
+.assign-steps { display: flex; gap: 8px; margin: 0 0 18px; padding: 0; list-style: none; font-size: 12px; font-weight: 700; }
+.assign-steps li { padding: 5px 12px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); background: var(--background); }
+.assign-steps li.is-active { border-color: var(--accent); color: var(--accent); background: #fff5f6; }
+.assign-steps li.is-done { color: #166534; background: #f0fdf4; border-color: #bbf7d0; }
+.assign-fieldset { margin: 0 0 18px; padding: 16px 16px 18px; border: 1px solid var(--border); border-radius: 10px; min-width: 0; }
+.assign-fieldset legend { padding: 0 6px; font-size: 14px; font-weight: 800; }
+.assign-subheading { margin: 18px 0 4px; font-size: 14px; }
+.letter-member-list { display: grid; gap: 8px; margin-top: 10px; }
+.letter-member-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, 200px) auto; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--background); }
+.letter-member-row:first-child { grid-template-columns: minmax(0, 1fr) minmax(140px, 200px); }
+.letter-member-name { min-width: 0; }
+.letter-member-name strong { display: block; font-size: 14px; overflow-wrap: anywhere; }
+.letter-member-name span { color: var(--muted); font-size: 12px; }
+.letter-member-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; margin-top: 14px; }
+.letter-preview-frame { height: min(70vh, 760px); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #f5f5f4; }
+.letter-preview-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
+.letter-preview-summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--background); }
+.letter-preview-summary dt { margin-bottom: 4px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.letter-preview-summary dd { margin: 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.staff-form-footer a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+
+.signed-steps { display: grid; gap: 10px; margin: 16px 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
+.signed-steps .btn { margin-left: 6px; padding: 6px 12px; font-size: 13px; }
+.signed-upload { padding: 16px; border: 1px dashed #d6d3d1; border-radius: 10px; background: var(--background); }
+.signed-upload-label { display: block; margin-bottom: 8px; font-weight: 700; }
+.signed-upload .staff-note { margin-top: 6px; }
+.pending-letter-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Generate Berita Acara (Satgas) */
+.minutes-modal { width: min(860px, 100%); }
+.minutes-person { margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px dashed var(--border); }
+.minutes-person h4 { margin: 0 0 10px; font-size: 14px; }
+.minutes-chronology { display: grid; gap: 10px; margin: 10px 0 12px; }
+.minutes-chronology-row { display: grid; grid-template-columns: 28px minmax(120px, 200px) minmax(0, 1fr) auto; gap: 10px; align-items: start; }
+.minutes-chronology-row textarea { min-height: 60px !important; }
+.minutes-row-number { padding-top: 12px; font-weight: 700; color: var(--muted); }
+.minutes-empty .field { border-color: #fcd34d; background: #fffbeb; }
+.minutes-empty-note { line-height: 1.6; font-size: 13px; }
+.minutes-saved-note { margin-bottom: 14px; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .minutes-chronology-row { grid-template-columns: 1fr; }
+}
+
+/* Surat Tugas pada detail kasus (Satgas) */
+.assignment-letter-card { margin: 16px 0; padding: 18px 20px; }
+.assignment-letter-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.assignment-letter-head h2 { margin: 0 0 6px; font-size: 16px; }
+.assignment-letter-head p { margin: 2px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.assignment-letter-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.assignment-letter-card .letter-preview-frame { margin-top: 14px; }
+.assignment-letter-card .case-alert { margin-top: 12px; }
+
+@media (max-width: 640px) {
+  .letter-member-row, .letter-member-row:first-child { grid-template-columns: 1fr; }
+  .letter-member-add { grid-template-columns: 1fr; }
+  .letter-preview-summary { grid-template-columns: 1fr; }
+  .letter-preview-frame { height: 60vh; }
+}
+
 .audit-detail summary { color: var(--accent); font-size: 12px; font-weight: 700; cursor: pointer; }
 .audit-detail pre { max-height: 260px; overflow: auto; margin: 8px 0 0; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 

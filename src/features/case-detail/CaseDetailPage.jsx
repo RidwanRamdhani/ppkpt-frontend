@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import CaseProgress from '../../components/ui/CaseProgress'
 import StatusBadge from '../../components/ui/StatusBadge'
+import AssignmentLetterCard from './AssignmentLetterCard'
 import CaseConclusionTab from './CaseConclusionTab'
 import CaseDataTab from './CaseDataTab'
 import CaseEvidenceTab from './CaseEvidenceTab'
@@ -184,6 +185,8 @@ export default function CaseDetailPage() {
     </header>
 
     <CaseProgress progress={caseData.progress} status={caseData.status} />
+
+    <AssignmentLetterCard key={id} caseId={id} caseNumber={caseData.caseNumber} />
 
     {error && <div role="alert" className="case-alert case-alert-error">{error}<button type="button" onClick={retryLoad}>Coba lagi</button></div>}
     {!isOwner && <div className="case-alert case-alert-info">{caseData.assignedTo ? `Kasus ini ditangani ${assigneeName(caseData.assignedTo) || 'anggota Satgas lain'}. Anda dapat melihat detail, tetapi tidak mengubahnya.` : 'Kasus ini belum ditugaskan. Admin akan menetapkan penanggung jawab.'}</div>}

@@ -1,4 +1,4 @@
-import { apiRequest } from './apiClient'
+import { apiRequest, apiRequestBlob } from './apiClient'
 import { mockResponse } from './mock'
 import { REVIEW_RESULT_LABELS, recommendationLabels, severityLabels } from '../constants/options'
 import { FALLBACK_ETHICS, FALLBACK_FACTORS, FALLBACK_FOLLOWUPS, FALLBACK_SANCTIONS, FALLBACK_VIOLATIONS } from './master'
@@ -1226,6 +1226,73 @@ export async function downloadEvidence(caseId, evidenceId) {
     throw error
   }
   return response.blob()
+}
+
+// getAssignmentLetter mengembalikan metadata Surat Tugas terbaru sebuah kasus,
+// atau null bila kasus belum memiliki surat tugas.
+export async function getAssignmentLetter(caseId) {
+  if (useMock) return null
+  try {
+    const letter = await apiRequest(`/api/cases/${caseId}/assignment-letter`)
+    return {
+      id: String(letter.id),
+      letterNumber: letter.letter_number,
+      letterDate: letter.letter_date,
+      chairName: letter.chair_name,
+      issuedAt: letter.issued_at,
+      signedAt: letter.signed_at || null,
+      members: (letter.members || []).map((member) => ({
+        userId: String(member.user_id),
+        name: member.name,
+        nip: member.nip || '',
+        description: member.description,
+      })),
+    }
+  } catch (error) {
+    if (error.status === 404) return null
+    throw error
+  }
+}
+
+// downloadAssignmentLetter mengunduh PDF Surat Tugas (unduhan dicatat di audit).
+export async function downloadAssignmentLetter(caseId) {
+  if (useMock) throw new Error('Surat tugas tidak tersedia pada mode demo.')
+  return apiRequestBlob(`/api/cases/${caseId}/assignment-letter/pdf`)
+}
+
+// Berita Acara Pengaduan dibuat sistem dari data kasus (format template
+// "[Draft] BAP Kasus.docx") dan disimpan sebagai berkas BAI.
+function requireBackend() {
+  if (useMock) throw new Error('Berita acara hanya dapat dibuat saat aplikasi terhubung ke backend.')
+}
+
+// getMinutesDraft mengambil isian form berita acara: isian terakhir yang
+// tersimpan, atau draf dari data kasus bila belum ada / fresh = true.
+export async function getMinutesDraft(caseId, { fresh = false } = {}) {
+  requireBackend()
+  const draft = await apiRequest(`/api/cases/${caseId}/minutes/draft${fresh ? '?fresh=1' : ''}`)
+  return {
+    ...draft,
+    accused: draft.accused || [],
+    victims: draft.victims || [],
+    chronology: draft.chronology || [],
+  }
+}
+
+export async function previewMinutes(caseId, minutes) {
+  requireBackend()
+  return apiRequestBlob(`/api/cases/${caseId}/minutes/preview`, {
+    method: 'POST',
+    body: JSON.stringify(minutes),
+  })
+}
+
+export async function saveMinutes(caseId, minutes) {
+  requireBackend()
+  return apiRequest(`/api/cases/${caseId}/minutes`, {
+    method: 'POST',
+    body: JSON.stringify(minutes),
+  })
 }
 
 export { mockCases }
