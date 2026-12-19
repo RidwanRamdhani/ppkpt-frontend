@@ -39,6 +39,15 @@ export const ACTOR_ROLE_BY_CATEGORY = {
   LAINNYA: 'MITRA',
 }
 
+// Revisi R24: followup master dipisah menurut level pencatatan.
+// - Per terlapor (analisis): R04 untuk TERBUKTI, R01–R03 untuk TIDAK_TERBUKTI.
+// - Tingkat kasus (kesimpulan): R05–R08 untuk korban/saksi/kebijakan.
+export const TERLAPOR_FOLLOWUP_IDS_BY_OUTCOME = {
+  TERBUKTI: ['R04'],
+  TIDAK_TERBUKTI: ['R01', 'R02', 'R03'],
+}
+export const CASE_LEVEL_FOLLOWUP_IDS = ['R05', 'R06', 'R07', 'R08']
+
 export const recommendationLabels = {
   ADMINISTRATIF: 'Administratif',
   AKADEMIK: 'Akademik',

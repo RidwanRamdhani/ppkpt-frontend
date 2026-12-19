@@ -4,12 +4,17 @@ import Checkbox from '../../components/ui/Checkbox'
 import Select from '../../components/ui/Select'
 import Stepper from '../../components/ui/Stepper'
 import Textarea from '../../components/ui/Textarea'
-import { ACTOR_ROLE_BY_CATEGORY } from '../../constants/options'
-import AnalysisSummary from './AnalysisSummary'
+import { ACTOR_ROLE_BY_CATEGORY, TERLAPOR_FOLLOWUP_IDS_BY_OUTCOME } from '../../constants/options'
+import AnalysisSummary, { AnalysisReadOnlyCard } from './AnalysisSummary'
 import { getAnalyses, saveAnalysis } from '../../services/cases'
 import { getEthicsViolations, getFactors, getFollowups, getSanctions, getViolations } from '../../services/master'
 
-const STEPS = ['Terlapor', 'Jalur & unsur', 'Dasar hukum', 'Faktor', 'Sanksi', 'Pertimbangan', 'Rekomendasi']
+const STEPS = ['Terlapor', 'Jalur & unsur', 'Dasar hukum', 'Faktor', 'Rekomendasi & sanksi', 'Pertimbangan terlapor']
+// R04 "Sanksi administratif" (PM 55/2024 Pasal 67(3)a) adalah payung dari
+// rincian sanksi S001–S035 (Pasal 74–77). Keduanya disatukan di langkah 5:
+// picker sanksi muncul inline saat R04 dicentang (lihat DECISIONS.md R23).
+// R24: R01–R04 adalah followup per terlapor; R05–R08 dipilih di kesimpulan.
+const SANCTION_FOLLOWUP_ID = 'R04'
 const LEVEL_LABELS = { RINGAN: 'Ringan', SEDANG: 'Sedang', BERAT: 'Berat' }
 const LEVEL_ORDER = { RINGAN: 1, SEDANG: 2, BERAT: 3 }
 const ACTOR_ROLE_GROUPS = [
@@ -24,8 +29,8 @@ const ACTOR_ROLE_LABELS = Object.fromEntries(ACTOR_ROLE_GROUPS.map((item) => [it
 const emptyForm = {
   outcome: '',
   track: 'PPKPT',
-  violationId: '',
-  ethicsViolationId: '',
+  violationIds: [],
+  ethicsViolationIds: [],
   sanctionIds: [],
   deliberationNote: '',
   masterVersionId: '',
@@ -38,16 +43,32 @@ function formFromAnalysis(analysis) {
   const sanctionIds = analysis.sanctionIds?.length
     ? analysis.sanctionIds
     : (analysis.sanctions?.length ? analysis.sanctions.map((item) => item.id) : (analysis.sanctionId ? [analysis.sanctionId] : []))
+  // R24: buang followup tingkat kasus (R05–R08) dan followup yang tidak cocok
+  // outcome dari data lama; analisis per terlapor hanya menyimpan R04 (terbukti)
+  // atau R01–R03 (tidak terbukti).
+  const allowedFollowupIds = TERLAPOR_FOLLOWUP_IDS_BY_OUTCOME[analysis.outcome] || []
+  let followupIds = (analysis.followupIds || []).filter((id) => allowedFollowupIds.includes(id))
+  // R04 wajib untuk terlapor terbukti; sinkronkan data lama agar picker tampil.
+  if (analysis.outcome === 'TERBUKTI' && !followupIds.includes(SANCTION_FOLLOWUP_ID)) {
+    followupIds = [...followupIds, SANCTION_FOLLOWUP_ID]
+  }
+  // R25: unsur pelanggaran bisa lebih dari satu; data lama hanya punya field tunggal.
+  const violationIds = analysis.violationIds?.length
+    ? analysis.violationIds
+    : (analysis.violationId ? [analysis.violationId] : [])
+  const ethicsViolationIds = analysis.ethicsViolationIds?.length
+    ? analysis.ethicsViolationIds
+    : (analysis.ethicsViolationId ? [analysis.ethicsViolationId] : [])
   return {
     outcome: analysis.outcome || '',
     track: analysis.track || 'PPKPT',
-    violationId: analysis.violationId || '',
-    ethicsViolationId: analysis.ethicsViolationId || '',
+    violationIds,
+    ethicsViolationIds,
     sanctionIds,
     deliberationNote: analysis.deliberationNote || '',
     masterVersionId: analysis.masterVersionId || '',
     factors: Object.fromEntries((analysis.factors || []).map((factor) => [factor.id || factor.factorId, factor.evidenceNote || ''])),
-    followupIds: analysis.followupIds || [],
+    followupIds,
   }
 }
 
@@ -69,6 +90,7 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
   const [partyId, setPartyId] = useState('')
   const [form, setForm] = useState({ ...emptyForm })
   const [sanctionLevel, setSanctionLevel] = useState('')
+  const [editing, setEditing] = useState(false)
 
   const [violations, setViolations] = useState([])
   const [ethicsViolations, setEthicsViolations] = useState([])
@@ -82,7 +104,17 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
   )
   const partyCategory = selectedTerlapor?.category || ''
   const actorRole = ACTOR_ROLE_BY_CATEGORY[partyCategory] || ''
+  const currentAnalysis = analyses.find((item) => String(item.partyId) === String(partyId)) || null
+  // Analisis tersimpan dibuka baca-saja sampai Satgas menekan "Ubah analisis".
+  const viewOnly = Boolean(currentAnalysis) && !editing
+  const currentAnalysisView = currentAnalysis ? {
+    ...currentAnalysis,
+    partyName: currentAnalysis.partyName || selectedTerlapor?.name || '',
+    partyCategory: currentAnalysis.partyCategory || selectedTerlapor?.category || '',
+  } : null
 
+  // R26: hasil kesimpulan diturunkan dari agregat analisis per terlapor
+  // (ada minimal satu TERBUKTI → TERBUKTI; selain itu TIDAK_TERBUKTI).
   const notifyCompleteness = (result) => {
     const parties = result.terlapor || []
     const list = result.analyses || []
@@ -92,6 +124,7 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
       complete: result.complete ?? (analyzedCount === totalTerlapor),
       analyzedCount,
       totalTerlapor,
+      result: list.some((analysis) => analysis.outcome === 'TERBUKTI') ? 'TERBUKTI' : 'TIDAK_TERBUKTI',
     })
   }
 
@@ -131,11 +164,13 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
         setComplete(Boolean(result.complete))
         notifyCompleteness(result)
         if (parties.length > 0) {
-          const firstId = partyIdOf(parties[0])
-          setPartyId(firstId)
-          const existing = list.find((item) => String(item.partyId) === firstId)
+          const nextParty = parties.find((party) => !list.some((item) => String(item.partyId) === partyIdOf(party))) || parties[0]
+          const nextId = partyIdOf(nextParty)
+          setPartyId(nextId)
+          const existing = list.find((item) => String(item.partyId) === nextId)
           setForm(formFromAnalysis(existing))
           setSanctionLevel(existing?.sanction?.level || existing?.sanctions?.[0]?.level || '')
+          setEditing(!existing)
         }
       })
       .catch((loadError) => {
@@ -143,7 +178,7 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
         // Satgas non-PJ boleh membaca analisis dari detail kasus (GET analyses
         // khusus PJ), jadi pakai proyeksi detail sebagai fallback read-only.
         if (loadError?.status === 401 || loadError?.status === 403) {
-          const list = (caseData.analyses || []).map((item) => ({ ...item, partyId: String(item.partyId ?? item.party_id ?? ''), followupIds: item.followupIds || item.followup_ids || [], factors: item.factors || [] }))
+          const list = (caseData.analyses || []).map((item) => ({ ...item, partyId: String(item.partyId ?? item.party_id ?? ''), outcome: item.outcome || '', followupIds: item.followupIds || item.followup_ids || [], factors: item.factors || [] }))
           const parties = (caseData.parties || [])
             .filter((party) => party.partyType === 'TERLAPOR' || party.party_type === 'TERLAPOR')
             .map((party) => ({
@@ -155,7 +190,13 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
           setAnalyses(list)
           setTerlapor(parties)
           const analyzedCount = parties.filter((party) => list.some((analysis) => String(analysis.partyId) === String(party.id))).length
-          onCompletenessChange?.({ complete: analyzedCount === parties.length, analyzedCount, totalTerlapor: parties.length })
+          notifyCompleteness({
+            terlapor: parties,
+            analyses: list,
+            analyzed_count: analyzedCount,
+            total_terlapor: parties.length,
+            complete: analyzedCount === parties.length,
+          })
           setError('')
           return
         }
@@ -194,8 +235,32 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
     const existing = analyses.find((item) => String(item.partyId) === String(nextId))
     setForm(formFromAnalysis(existing))
     setSanctionLevel(existing?.sanction?.level || existing?.sanctions?.[0]?.level || '')
+    setEditing(!existing)
     setStep(1)
     setStepError('')
+    setError('')
+  }
+
+  function startEdit() {
+    if (!currentAnalysis) return
+    setForm(formFromAnalysis(currentAnalysis))
+    setSanctionLevel(currentAnalysis.sanction?.level || currentAnalysis.sanctions?.[0]?.level || '')
+    setEditing(true)
+    setStep(1)
+    setStepError('')
+    setError('')
+  }
+
+  function cancelEdit() {
+    if (!currentAnalysis) return
+    const dirty = JSON.stringify(form) !== JSON.stringify(formFromAnalysis(currentAnalysis))
+    if (dirty && !window.confirm('Batalkan perubahan analisis? Perubahan yang belum disimpan akan hilang.')) return
+    setForm(formFromAnalysis(currentAnalysis))
+    setSanctionLevel(currentAnalysis.sanction?.level || currentAnalysis.sanctions?.[0]?.level || '')
+    setEditing(false)
+    setStep(1)
+    setStepError('')
+    setError('')
   }
 
   function updateForm(patch) {
@@ -211,7 +276,38 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
     })
   }
 
+  function toggleViolation(field, id, checked) {
+    setForm((current) => ({
+      ...current,
+      [field]: checked
+        ? [...new Set([...current[field], id])]
+        : current[field].filter((item) => item !== id),
+      masterVersionId: '',
+    }))
+  }
+
+  function updateSanctionIds(nextSanctionIds) {
+    setForm((current) => {
+      const next = { ...current, sanctionIds: nextSanctionIds }
+      // Pilih sanksi → R04 otomatis tercentang.
+      if (current.outcome === 'TERBUKTI' && nextSanctionIds.length > 0 && !current.followupIds.includes(SANCTION_FOLLOWUP_ID)) {
+        next.followupIds = [...current.followupIds, SANCTION_FOLLOWUP_ID]
+      }
+      return next
+    })
+  }
+
   function toggleFollowup(id, checked) {
+    // Uncheck R04 saat ada sanksi terpilih → konfirmasi lalu kosongkan sanksi.
+    if (id === SANCTION_FOLLOWUP_ID && !checked && form.sanctionIds.length > 0) {
+      if (!window.confirm('Menghapus rekomendasi "Sanksi administratif" akan mengosongkan sanksi yang dipilih. Lanjutkan?')) return
+      setForm((current) => ({
+        ...current,
+        followupIds: current.followupIds.filter((item) => item !== id),
+        sanctionIds: [],
+      }))
+      return
+    }
     setForm((current) => ({
       ...current,
       followupIds: checked
@@ -220,42 +316,54 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
     }))
   }
 
-  function currentLegalBasis() {
+  function currentLegalBases() {
     if (form.track === 'KODE_ETIK') {
-      const item = ethicsViolations.find((entry) => entry.id === form.ethicsViolationId)
+      return form.ethicsViolationIds.map((id) => {
+        const item = ethicsViolations.find((entry) => entry.id === id)
+        if (!item) return null
+        return {
+          id: item.id,
+          label: item.label,
+          clause: item.clause || { locator: item.clause_locator, summary: item.clause_summary },
+          regulationTitle: item.regulation_title || item.regulation_id || '',
+          regulationNumber: item.regulation_number || '',
+          versionId: item.version_id || item.versionId || '',
+          reviewStatus: item.review_status || item.reviewStatus || '',
+        }
+      }).filter(Boolean)
+    }
+    return form.violationIds.map((id) => {
+      const item = violations.find((entry) => entry.id === id)
       if (!item) return null
       return {
+        id: item.id,
         label: item.label,
-        clause: item.clause || { locator: item.clause_locator, summary: item.clause_summary },
-        regulationTitle: item.regulation_title || item.regulation_id || '',
-        regulationNumber: item.regulation_number || '',
+        clause: item.clause || { locator: item.clause_locator, summary: item.clause_summary || item.description },
+        regulationTitle: item.regulation_title || item.regulation_id || item.regulation || '',
+        regulationNumber: item.regulation_number || item.number || '',
         versionId: item.version_id || item.versionId || '',
         reviewStatus: item.review_status || item.reviewStatus || '',
       }
-    }
-    const item = violations.find((entry) => entry.id === form.violationId)
-    if (!item) return null
-    return {
-      label: item.label,
-      clause: item.clause || { locator: item.clause_locator, summary: item.clause_summary || item.description },
-      regulationTitle: item.regulation_title || item.regulation_id || item.regulation || '',
-      regulationNumber: item.regulation_number || item.number || '',
-      versionId: item.version_id || item.versionId || '',
-      reviewStatus: item.review_status || item.reviewStatus || '',
-    }
+    }).filter(Boolean)
   }
 
   function validateStep(number) {
     if (number === 1 && !partyId) return 'Pilih terlapor yang akan dianalisis.'
     if (number === 2) {
       if (!form.outcome) return 'Pilih hasil analisis (terbukti/tidak terbukti).'
-      if (form.track === 'PPKPT' && !form.violationId) return 'Pilih unsur pelanggaran PPKPT.'
-      if (form.track === 'KODE_ETIK' && !form.ethicsViolationId) return 'Pilih unsur pelanggaran Kode Etik.'
+      if (form.track === 'PPKPT' && form.violationIds.length === 0) return 'Pilih minimal satu unsur pelanggaran PPKPT.'
+      if (form.track === 'KODE_ETIK' && form.ethicsViolationIds.length === 0) return 'Pilih minimal satu unsur pelanggaran Kode Etik.'
     }
-    if (number === 5 && form.outcome === 'TERBUKTI' && form.track === 'PPKPT' && form.sanctionIds.length === 0) {
-      return 'Pilih minimal satu alternatif sanksi PPKPT.'
+    if (number === 5) {
+      if (form.outcome === 'TERBUKTI') {
+        if (!form.followupIds.includes(SANCTION_FOLLOWUP_ID)) {
+          return 'Centang rekomendasi "Sanksi administratif" (R04) untuk terlapor yang terbukti.'
+        }
+        if (form.sanctionIds.length === 0) return 'Pilih minimal satu sanksi.'
+      } else if (form.followupIds.length === 0) {
+        return 'Pilih minimal satu rekomendasi Satgas.'
+      }
     }
-    if (number === 7 && form.followupIds.length === 0) return 'Pilih minimal satu rekomendasi Satgas.'
     return ''
   }
 
@@ -285,16 +393,16 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
     }
     setStepError('')
     setError('')
-    const legalBasis = currentLegalBasis()
+    const legalBases = currentLegalBases()
     const payload = {
       party_id: Number(partyId),
       outcome: form.outcome,
       track: form.track,
-      violation_id: form.track === 'PPKPT' ? form.violationId : '',
-      ethics_violation_id: form.track === 'KODE_ETIK' ? form.ethicsViolationId : '',
+      violation_ids: form.track === 'PPKPT' ? form.violationIds : [],
+      ethics_violation_ids: form.track === 'KODE_ETIK' ? form.ethicsViolationIds : [],
       sanction_ids: form.outcome === 'TIDAK_TERBUKTI' ? [] : form.sanctionIds,
       deliberation_note: form.deliberationNote,
-      master_version_id: legalBasis?.versionId || form.masterVersionId || '',
+      master_version_id: legalBases[0]?.versionId || form.masterVersionId || '',
       factors: Object.entries(form.factors).map(([factor_id, evidence_note]) => ({ factor_id, evidence_note })),
       followup_ids: form.followupIds,
     }
@@ -302,7 +410,19 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
     try {
       const ok = await onAction(() => saveAnalysis(caseData.id, payload), 'Analisis per terlapor berhasil disimpan.')
       if (ok) {
-        await loadAnalyses()
+        const result = await loadAnalyses()
+        const nextParty = (result?.terlapor || []).find((party) => !(result?.analyses || []).some((item) => String(item.partyId) === partyIdOf(party)))
+        if (nextParty) {
+          setPartyId(partyIdOf(nextParty))
+          setForm(formFromAnalysis(null))
+          setSanctionLevel('')
+          setEditing(true)
+          setStep(1)
+          setStepError('')
+        } else {
+          // Semua terlapor sudah dianalisis: tampilkan hasil tersimpan baca-saja.
+          setEditing(false)
+        }
       }
     } catch (submitError) {
       setError(submitError.message || 'Analisis gagal disimpan.')
@@ -311,7 +431,7 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
     }
   }
 
-  const legalBasis = currentLegalBasis()
+  const legalBases = currentLegalBases()
   const mitigating = factorsCatalog.filter((factor) => factor.kind === 'MITIGATING')
   const aggravating = factorsCatalog.filter((factor) => factor.kind === 'AGGRAVATING')
   const visibleSanctions = sanctionsCatalog.filter((sanction) => !sanctionLevel || sanction.level === sanctionLevel)
@@ -332,6 +452,8 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
   const selectedSanctions = sanctionsCatalog.filter((item) => form.sanctionIds.includes(item.id))
   const mismatchedSanctions = selectedSanctions.filter((item) => actorRole && item.actor_role !== actorRole)
   const sanctionRoleWarning = mismatchedSanctions.length > 0
+  const allowedFollowupIds = TERLAPOR_FOLLOWUP_IDS_BY_OUTCOME[form.outcome] || []
+  const visibleFollowups = followupsCatalog.filter((followup) => allowedFollowupIds.includes(followup.id))
   const analyzedCount = terlapor.filter((item) => analyses.some((analysis) => String(analysis.partyId) === partyIdOf(item))).length
 
   if (loading) return <p role="status">Memuat analisis per terlapor...</p>
@@ -357,6 +479,23 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
     </header>
     {error && <p className="error-text" role="alert">{error}</p>}
 
+    {viewOnly ? <div>
+      <Select label="Terlapor *" id="analysis-party" value={partyId} onChange={(event) => selectParty(event.target.value)}>
+        <option value="">Pilih terlapor</option>
+        {terlapor.map((party) => <option key={partyIdOf(party)} value={partyIdOf(party)}>
+          {party.name || 'Terlapor tanpa nama'}{party.category ? ` — ${party.category}` : ''}{party.analyzed ? ' (sudah dianalisis)' : ''}
+        </option>)}
+      </Select>
+      <div className="notice-box" role="status" style={{ marginTop: 12 }}>
+        Terlapor ini sudah dianalisis{complete ? ' — seluruh terlapor telah selesai dianalisis' : ''}. Hasilnya ditampilkan baca-saja; klik "Ubah analisis" bila perlu merevisi selama kasus masih tahap Pemeriksaan.
+      </div>
+      {currentAnalysisView && <div style={{ marginTop: 16 }}>
+        <AnalysisReadOnlyCard analysis={currentAnalysisView} />
+      </div>}
+      <div className="case-action-row" style={{ marginTop: 16 }}>
+        <Button type="button" disabled={busy} onClick={startEdit}>Ubah analisis</Button>
+      </div>
+    </div> : <>
     <Stepper steps={STEPS} current={step} />
 
     {step === 1 && <div>
@@ -370,39 +509,64 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
       <p className="muted-copy" style={{ marginTop: 12 }}>Progres: {analyzedCount}/{terlapor.length} terlapor dianalisis.</p>
     </div>}
 
-    {step === 2 && <div className="case-form-grid">
-      <Select label="Hasil analisis *" id="analysis-outcome" value={form.outcome} onChange={(event) => {
-        const outcome = event.target.value
-        updateForm({ outcome, sanctionIds: [], followupIds: [] })
-      }}>
-        <option value="">Pilih hasil</option>
-        <option value="TERBUKTI">Terbukti</option>
-        <option value="TIDAK_TERBUKTI">Tidak terbukti</option>
-      </Select>
-      <Select label="Jalur *" id="analysis-track" value={form.track} onChange={(event) => {
-        const track = event.target.value
-        updateForm({ track, violationId: '', ethicsViolationId: '', sanctionIds: [], masterVersionId: '' })
-      }}>
-        <option value="PPKPT">PPKPT</option>
-        <option value="KODE_ETIK">Kode Etik</option>
-      </Select>
-      {form.track === 'PPKPT' ? <Select label="Unsur pelanggaran PPKPT *" id="analysis-violation" value={form.violationId} onChange={(event) => updateForm({ violationId: event.target.value, masterVersionId: '' })}>
-        <option value="">Pilih unsur</option>
-        {violations.map((item) => <option key={item.id} value={item.id}>{item.label || item.id}</option>)}
-      </Select> : <Select label="Unsur pelanggaran Kode Etik *" id="analysis-ethics" value={form.ethicsViolationId} onChange={(event) => updateForm({ ethicsViolationId: event.target.value, masterVersionId: '' })}>
-        <option value="">Pilih unsur Kode Etik</option>
-        {ethicsViolations.map((item) => <option key={item.id} value={item.id}>{item.label || item.id}{item.ethics_level ? ` (${item.ethics_level})` : ''}</option>)}
-      </Select>}
-      <p className="muted-copy">Jalur Kode Etik dan PPKPT terpisah. Pilih satu jalur untuk unsur yang dianalisis.</p>
+    {step === 2 && <div>
+      <div className="case-form-grid">
+        <Select label="Hasil analisis *" id="analysis-outcome" value={form.outcome} onChange={(event) => {
+          const outcome = event.target.value
+          // R24: terlapor terbukti otomatis memakai R04; tidak terbukti memilih R01–R03.
+          updateForm({ outcome, sanctionIds: [], followupIds: outcome === 'TERBUKTI' ? [SANCTION_FOLLOWUP_ID] : [] })
+        }}>
+          <option value="">Pilih hasil</option>
+          <option value="TERBUKTI">Terbukti</option>
+          <option value="TIDAK_TERBUKTI">Tidak terbukti</option>
+        </Select>
+        <Select label="Jalur *" id="analysis-track" value={form.track} onChange={(event) => {
+          const track = event.target.value
+          updateForm({ track, violationIds: [], ethicsViolationIds: [], sanctionIds: [], masterVersionId: '' })
+        }}>
+          <option value="PPKPT">PPKPT</option>
+          <option value="KODE_ETIK">Kode Etik</option>
+        </Select>
+      </div>
+      <div style={{ marginTop: 14 }}>
+        <p style={{ margin: '0 0 6px', fontWeight: 600 }}>
+          {form.track === 'PPKPT' ? 'Unsur pelanggaran PPKPT *' : 'Unsur pelanggaran Kode Etik *'}
+          <span className="muted-copy" style={{ fontWeight: 400 }}> (boleh pilih lebih dari satu)</span>
+        </p>
+        {form.track === 'PPKPT'
+          ? (violations.length === 0
+            ? <p className="muted-copy">Belum ada katalog unsur pelanggaran PPKPT.</p>
+            : violations.map((item) => <div key={item.id} style={{ marginBottom: 4 }}>
+              <Checkbox
+                id={`analysis-violation-${item.id}`}
+                label={`${item.label || item.id}${item.description ? ` — ${item.description}` : ''}`}
+                checked={form.violationIds.includes(item.id)}
+                onChange={(event) => toggleViolation('violationIds', item.id, event.target.checked)}
+              />
+            </div>))
+          : (ethicsViolations.length === 0
+            ? <p className="muted-copy">Belum ada katalog unsur pelanggaran Kode Etik.</p>
+            : ethicsViolations.map((item) => <div key={item.id} style={{ marginBottom: 4 }}>
+              <Checkbox
+                id={`analysis-ethics-${item.id}`}
+                label={`${item.label || item.id}${item.ethics_level ? ` (${item.ethics_level})` : ''}`}
+                checked={form.ethicsViolationIds.includes(item.id)}
+                onChange={(event) => toggleViolation('ethicsViolationIds', item.id, event.target.checked)}
+              />
+            </div>))}
+      </div>
+      <p className="muted-copy" style={{ marginTop: 10 }}>Jalur Kode Etik dan PPKPT terpisah. Pilih satu jalur untuk unsur yang dianalisis.</p>
     </div>}
 
     {step === 3 && <div>
-      {!legalBasis ? <p className="muted-copy">Pilih unsur pelanggaran pada langkah sebelumnya untuk melihat dasar hukum.</p> : <div className="notice-box">
-        <p><strong>Unsur:</strong> {legalBasis.label}</p>
-        <p><strong>Pasal:</strong> {legalBasis.clause?.locator || '—'} — {legalBasis.clause?.summary || '—'}</p>
-        <p><strong>Regulasi:</strong> {legalBasis.regulationTitle}{legalBasis.regulationNumber ? ` No. ${legalBasis.regulationNumber}` : ''}</p>
-        <p><strong>Versi:</strong> {legalBasis.versionId || '—'}</p>
-        {legalBasis.reviewStatus === 'PENDING_LEGAL_APPROVAL' && <p style={{ color: '#9a6700' }}><strong>Status:</strong> Menunggu persetujuan unit hukum (master tetap dapat dipakai dengan badge peringatan).</p>}
+      {legalBases.length === 0 ? <p className="muted-copy">Pilih unsur pelanggaran pada langkah sebelumnya untuk melihat dasar hukum.</p> : <div className="case-tab-stack">
+        {legalBases.map((basis) => <div key={basis.id} className="notice-box">
+          <p><strong>Unsur:</strong> {basis.label} <span className="muted-copy">({basis.id})</span></p>
+          <p><strong>Pasal:</strong> {basis.clause?.locator || '—'} — {basis.clause?.summary || '—'}</p>
+          <p><strong>Regulasi:</strong> {basis.regulationTitle}{basis.regulationNumber ? ` No. ${basis.regulationNumber}` : ''}</p>
+          <p><strong>Versi:</strong> {basis.versionId || '—'}</p>
+          {basis.reviewStatus === 'PENDING_LEGAL_APPROVAL' && <p style={{ color: '#9a6700' }}><strong>Status:</strong> Menunggu persetujuan unit hukum (master tetap dapat dipakai dengan badge peringatan).</p>}
+        </div>)}
       </div>}
     </div>}
 
@@ -425,79 +589,84 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
     </div>}
 
     {step === 5 && <div>
-      {form.outcome === 'TIDAK_TERBUKTI' ? <div className="notice-box">Kasus tidak terbukti tidak menampilkan sanksi PPKPT.</div> : <>
-        <Select label="Filter tingkat sanksi" id="analysis-sanction-level" value={sanctionLevel} onChange={(event) => {
-          setSanctionLevel(event.target.value)
-        }}>
-          <option value="">Semua tingkat</option>
-          <option value="RINGAN">Ringan</option>
-          <option value="SEDANG">Sedang</option>
-          <option value="BERAT">Berat</option>
-        </Select>
-        <p className="muted-copy" style={{ marginTop: 12 }}>Pilih satu atau lebih sanksi yang sesuai.</p>
-        {sanctionRoleWarning && <div className="notice-box" role="alert">
-          Perhatian: ada sanksi terpilih dari kelompok role berbeda dari kategori terlapor
-          (<strong>{ACTOR_ROLE_LABELS[mismatchedSanctions[0].actor_role] || mismatchedSanctions[0].actor_role}</strong>
-          vs <strong>{partyCategory}</strong>). Pastikan pilihan ini sesuai hasil pemeriksaan.
-        </div>}
-        {sanctionGroups.length === 0 && <p className="muted-copy">Tidak ada sanksi untuk filter ini.</p>}
-        <div className="case-tab-stack">
-          {sanctionGroups.map((group) => <section key={group.value} className="card" style={{ padding: 14, border: group.value === actorRole ? '2px solid var(--accent)' : '1px solid var(--border)' }}>
-            <header className="case-section-heading" style={{ marginBottom: 8 }}>
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>Untuk {group.label}</h3>
-              {group.value === actorRole && <span className="deadline-badge">sesuai kategori terlapor</span>}
-            </header>
-            {group.items.map((sanction) => <div key={sanction.id} style={{ marginBottom: 4 }}>
-              <Checkbox
-                id={`analysis-sanction-${sanction.id}`}
-                label={`${sanction.id} — ${sanction.label} (${LEVEL_LABELS[sanction.level] || sanction.level})${sanction.clause?.locator ? `, Pasal ${sanction.clause.locator}` : ''}`}
-                checked={form.sanctionIds.includes(sanction.id)}
-                onChange={(event) => updateForm({
-                  sanctionIds: event.target.checked
-                    ? [...new Set([...form.sanctionIds, sanction.id])]
-                    : form.sanctionIds.filter((id) => id !== sanction.id),
-                })}
-              />
-            </div>)}
-          </section>)}
+      <p className="muted-copy" style={{ marginBottom: 10 }}>
+        Pilih rekomendasi Satgas untuk terlapor ini ({form.outcome === 'TERBUKTI' ? 'terbukti' : 'tidak terbukti'}).
+        Tindak lanjut untuk korban/saksi/kebijakan (R05–R08) dipilih pada bagian kesimpulan kasus.
+      </p>
+      {!form.outcome && <p className="muted-copy">Pilih hasil analisis pada langkah 2 untuk memuat rekomendasi.</p>}
+      {form.outcome && visibleFollowups.length === 0 && <p className="muted-copy">Tidak ada rekomendasi per terlapor untuk hasil ini.</p>}
+      {visibleFollowups.map((followup) => {
+        const isSanctionFollowup = followup.id === SANCTION_FOLLOWUP_ID
+        const checked = form.followupIds.includes(followup.id)
+        return <div key={followup.id} style={{ marginBottom: 6 }}>
+          <Checkbox
+            id={`followup-${followup.id}`}
+            label={`${followup.id} — ${followup.label || followup.id}${followup.clause?.locator ? ` (Pasal ${followup.clause.locator})` : ''}`}
+            checked={checked}
+            onChange={(event) => toggleFollowup(followup.id, event.target.checked)}
+          />
+          {isSanctionFollowup && checked && <div style={{ margin: '8px 0 14px 26px', padding: '12px 14px', border: '1px solid var(--border)', borderRadius: 10 }}>
+            <p className="muted-copy" style={{ marginTop: 0 }}>Rincian sanksi administratif — pilih satu atau lebih sanksi yang sesuai hasil pemeriksaan.</p>
+            <Select label="Filter tingkat sanksi" id="analysis-sanction-level" value={sanctionLevel} onChange={(event) => {
+              setSanctionLevel(event.target.value)
+            }}>
+              <option value="">Semua tingkat</option>
+              <option value="RINGAN">Ringan</option>
+              <option value="SEDANG">Sedang</option>
+              <option value="BERAT">Berat</option>
+            </Select>
+            {sanctionRoleWarning && <div className="notice-box" role="alert" style={{ marginTop: 12 }}>
+              Perhatian: ada sanksi terpilih dari kelompok role berbeda dari kategori terlapor
+              (<strong>{ACTOR_ROLE_LABELS[mismatchedSanctions[0].actor_role] || mismatchedSanctions[0].actor_role}</strong>
+              vs <strong>{partyCategory}</strong>). Pastikan pilihan ini sesuai hasil pemeriksaan.
+            </div>}
+            {sanctionGroups.length === 0 && <p className="muted-copy">Tidak ada sanksi untuk filter ini.</p>}
+            <div className="case-tab-stack" style={{ marginTop: 10 }}>
+              {sanctionGroups.map((group) => <section key={group.value} className="card" style={{ padding: 14, border: group.value === actorRole ? '2px solid var(--accent)' : '1px solid var(--border)' }}>
+                <header className="case-section-heading" style={{ marginBottom: 8 }}>
+                  <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>Untuk {group.label}</h3>
+                  {group.value === actorRole && <span className="deadline-badge">sesuai kategori terlapor</span>}
+                </header>
+                {group.items.map((sanction) => <div key={sanction.id} style={{ marginBottom: 4 }}>
+                  <Checkbox
+                    id={`analysis-sanction-${sanction.id}`}
+                    label={`${sanction.id} — ${sanction.label} (${LEVEL_LABELS[sanction.level] || sanction.level})${sanction.clause?.locator ? `, Pasal ${sanction.clause.locator}` : ''}`}
+                    checked={form.sanctionIds.includes(sanction.id)}
+                    onChange={(event) => updateSanctionIds(event.target.checked
+                      ? [...new Set([...form.sanctionIds, sanction.id])]
+                      : form.sanctionIds.filter((id) => id !== sanction.id))}
+                  />
+                </div>)}
+              </section>)}
+            </div>
+            {form.sanctionIds.length === 0 && <p className="muted-copy" style={{ marginTop: 8 }}>Pilih minimal satu sanksi.</p>}
+            {form.sanctionIds.length > 0 && <p className="muted-copy" style={{ marginTop: 8 }}>Sanksi terpilih: {selectedSanctions.map((item) => item.id).join(', ')}</p>}
+          </div>}
         </div>
-        {form.track === 'PPKPT' && form.sanctionIds.length === 0 && <p className="muted-copy">Pilih minimal satu sanksi PPKPT.</p>}
-        {form.sanctionIds.length > 0 && <p className="muted-copy" style={{ marginTop: 8 }}>Sanksi terpilih: {selectedSanctions.map((item) => item.id).join(', ')}</p>}
-      </>}
+      })}
     </div>}
 
     {step === 6 && <div>
       <Textarea
-        label="Pertimbangan Satgas"
+        label="Pertimbangan Satgas untuk terlapor ini (opsional)"
         id="analysis-deliberation"
         value={form.deliberationNote}
-        placeholder="Tuliskan alasan/pertimbangan Satgas atas hasil analisis terlapor ini..."
+        placeholder="Jelaskan alasan untuk terlapor ini: hasil terbukti/tidak terbukti, faktor meringankan/memberatkan, dan dasar pemilihan sanksi atau rekomendasi."
         onChange={(event) => updateForm({ deliberationNote: event.target.value })}
       />
-    </div>}
-
-    {step === 7 && <div>
-      <p className="muted-copy" style={{ marginBottom: 10 }}>Pilih minimal satu rekomendasi Satgas sesuai hasil analisis ({form.outcome === 'TERBUKTI' ? 'terbukti' : 'tidak terbukti'}).</p>
-      {followupsCatalog.length === 0 && <p className="muted-copy">Pilih hasil analisis pada langkah 2 untuk memuat rekomendasi.</p>}
-      {followupsCatalog.map((followup) => <div key={followup.id} style={{ marginBottom: 6 }}>
-        <Checkbox
-          id={`followup-${followup.id}`}
-          label={`${followup.id} — ${followup.label || followup.id}${followup.clause?.locator ? ` (Pasal ${followup.clause.locator})` : ''}`}
-          checked={form.followupIds.includes(followup.id)}
-          onChange={(event) => toggleFollowup(followup.id, event.target.checked)}
-        />
-      </div>)}
     </div>}
 
     {stepError && <p className="error-text" role="alert" style={{ marginTop: 12 }}>{stepError}</p>}
 
     <div className="case-action-row" style={{ marginTop: 16 }}>
+      {editing && currentAnalysis && <Button variant="outline" disabled={busy} onClick={cancelEdit}>Batal</Button>}
       {step > 1 && <Button variant="outline" disabled={busy} onClick={goBack}>Sebelumnya</Button>}
       {step < STEPS.length && <Button disabled={busy} onClick={goNext}>Lanjut</Button>}
       {step === STEPS.length && <Button disabled={busy} onClick={submitAnalysis}>{busy ? 'Menyimpan...' : 'Simpan analisis'}</Button>}
     </div>
+    </>}
 
-    {analyses.length > 0 && <div style={{ marginTop: 24 }}>
+    {!viewOnly && analyses.length > 0 && <div style={{ marginTop: 24 }}>
       <AnalysisSummary analyses={analyses} title="Analisis tersimpan" />
     </div>}
   </section>

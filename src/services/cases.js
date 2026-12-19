@@ -114,10 +114,37 @@ function normalizeFollowup(followup = {}) {
   }
 }
 
+function normalizeViolationBasis(item = {}) {
+  return {
+    ...item,
+    id: item.id || item.violation_id || item.violationId || item.ethics_violation_id || item.ethicsViolationId || '',
+    label: item.label || item.violation_label || item.violationLabel || item.ethics_violation_label || item.ethicsViolationLabel || '',
+    clause: item.clause || null,
+    regulationTitle: item.regulation_title || item.regulationTitle || item.regulation_id || item.regulationId || '',
+    regulationNumber: item.regulation_number || item.regulationNumber || '',
+    versionId: item.version_id || item.versionId || '',
+    reviewStatus: item.review_status || item.reviewStatus || '',
+  }
+}
+
 function normalizeAnalysis(item = {}) {
   const factors = (item.factors || []).map(normalizeFactor)
   const followups = (item.followups || []).map(normalizeFollowup)
   const followupIds = item.followup_ids || item.followupIds || followups.map((followup) => followup.id)
+  const violations = (item.violations || []).map(normalizeViolationBasis)
+  const ethicsViolations = (item.ethics_violations || item.ethicsViolations || []).map(normalizeViolationBasis)
+  const rawViolationIds = item.violation_ids ?? item.violationIds
+  const violationIds = Array.from(new Set((Array.isArray(rawViolationIds) && rawViolationIds.length
+    ? rawViolationIds
+    : (violations.length
+      ? violations.map((violation) => violation.id)
+      : (item.violation_id || item.violationId ? [item.violation_id || item.violationId] : []))).filter(Boolean)))
+  const rawEthicsViolationIds = item.ethics_violation_ids ?? item.ethicsViolationIds
+  const ethicsViolationIds = Array.from(new Set((Array.isArray(rawEthicsViolationIds) && rawEthicsViolationIds.length
+    ? rawEthicsViolationIds
+    : (ethicsViolations.length
+      ? ethicsViolations.map((violation) => violation.id)
+      : (item.ethics_violation_id || item.ethicsViolationId ? [item.ethics_violation_id || item.ethicsViolationId] : []))).filter(Boolean)))
   const sanctions = (item.sanctions?.length ? item.sanctions : (item.sanction ? [item.sanction] : [])).map((sanction) => ({ ...sanction }))
   const rawSanctionIds = item.sanction_ids || item.sanctionIds || (item.sanction_id ? [item.sanction_id] : item.sanctionId ? [item.sanctionId] : sanctions.map((sanction) => sanction.id))
   const sanctionIds = Array.from(new Set(rawSanctionIds.filter(Boolean)))
@@ -130,10 +157,14 @@ function normalizeAnalysis(item = {}) {
     partyCategory: item.party_category || item.party?.category || item.partyCategory || '',
     outcome: item.outcome || '',
     track: item.track || '',
-    violationId: item.violation_id || item.violationId || '',
-    violationLabel: item.violation_label || item.violationLabel || '',
-    ethicsViolationId: item.ethics_violation_id || item.ethicsViolationId || '',
-    ethicsViolationLabel: item.ethics_violation_label || item.ethicsViolationLabel || '',
+    violationId: violationIds[0] || '',
+    violationLabel: item.violation_label || item.violationLabel || violations[0]?.label || '',
+    violationIds,
+    violations,
+    ethicsViolationId: ethicsViolationIds[0] || '',
+    ethicsViolationLabel: item.ethics_violation_label || item.ethicsViolationLabel || ethicsViolations[0]?.label || '',
+    ethicsViolationIds,
+    ethicsViolations,
     sanctionId: sanctionIds[0] || item.sanction_id || item.sanctionId || '',
     sanction: primarySanction,
     sanctionIds,
@@ -798,10 +829,40 @@ export async function addReferral(id, payload) {
   })
 }
 
+function mockViolationBasis(definition, track) {
+  if (!definition) return null
+  if (track === 'KODE_ETIK') {
+    return {
+      id: definition.id,
+      label: definition.label,
+      clause: { id: definition.id, locator: definition.clause?.locator || '', summary: definition.clause?.summary || definition.label, kind: 'ETHICS' },
+      regulation_id: 'TELU_ETIK_MHS',
+      regulation_title: definition.regulation_title || 'Pedoman Kode Etik Mahasiswa',
+      regulation_number: definition.regulation_number || '',
+      version_id: definition.version_id || 'TELU_ETIK_MHS_V1',
+      review_status: definition.review_status || 'PENDING_LEGAL_APPROVAL',
+    }
+  }
+  return {
+    id: definition.id,
+    label: definition.label,
+    clause: { id: definition.id, locator: definition.clause?.locator || '', summary: definition.description || '', kind: 'VIOLATION' },
+    regulation_id: 'PM55',
+    regulation_title: 'Permendikbudristek tentang Pencegahan dan Penanganan Kekerasan di Lingkungan Perguruan Tinggi',
+    regulation_number: '55/2024',
+    version_id: 'PM55_V1',
+    review_status: 'PENDING_LEGAL_APPROVAL',
+  }
+}
+
 function mockAnalysisView(payload, existing) {
   const partyId = Number(payload.party_id ?? payload.partyId)
-  const violation = FALLBACK_VIOLATIONS.find((item) => item.id === payload.violation_id)
-  const ethics = FALLBACK_ETHICS.find((item) => item.id === payload.ethics_violation_id)
+  const rawViolationIds = payload.violation_ids ?? payload.violationIds ?? (payload.violation_id ? [payload.violation_id] : payload.violationId ? [payload.violationId] : [])
+  const violationIds = Array.from(new Set(rawViolationIds.filter(Boolean)))
+  const rawEthicsViolationIds = payload.ethics_violation_ids ?? payload.ethicsViolationIds ?? (payload.ethics_violation_id ? [payload.ethics_violation_id] : payload.ethicsViolationId ? [payload.ethicsViolationId] : [])
+  const ethicsViolationIds = Array.from(new Set(rawEthicsViolationIds.filter(Boolean)))
+  const violations = violationIds.map((id) => mockViolationBasis(FALLBACK_VIOLATIONS.find((item) => item.id === id), 'PPKPT')).filter(Boolean)
+  const ethicsViolations = ethicsViolationIds.map((id) => mockViolationBasis(FALLBACK_ETHICS.find((item) => item.id === id), 'KODE_ETIK')).filter(Boolean)
   const rawSanctionIds = payload.sanction_ids ?? payload.sanctionIds ?? (payload.sanction_id ? [payload.sanction_id] : payload.sanctionId ? [payload.sanctionId] : [])
   const sanctionIds = Array.from(new Set(rawSanctionIds.filter(Boolean)))
   const sanctions = sanctionIds.map((id) => {
@@ -829,21 +890,26 @@ function mockAnalysisView(payload, existing) {
     const definition = FALLBACK_FOLLOWUPS.find((item) => item.id === id)
     return { id, outcome: definition?.outcome || payload.outcome || '', label: definition?.label || id, clause: definition?.clause || null }
   })
-  const legalBasis = violation
-    ? { violation_id: violation.id, violation_label: violation.label, clause: { id: violation.id, locator: violation.clause?.locator || '', summary: violation.description || '', kind: 'VIOLATION' }, regulation_id: 'PM55', regulation_title: 'Permendikbudristek tentang Pencegahan dan Penanganan Kekerasan di Lingkungan Perguruan Tinggi', regulation_number: '55/2024', version_id: 'PM55_V1', review_status: 'PENDING_LEGAL_APPROVAL' }
-    : ethics
-      ? { ethics_violation_id: ethics.id, ethics_violation_label: ethics.label, clause: { id: ethics.id, locator: ethics.clause?.locator || '', summary: ethics.clause?.summary || ethics.label, kind: 'ETHICS' }, regulation_id: 'TELU_ETIK_MHS', regulation_title: ethics.regulation_title || 'Pedoman Kode Etik Mahasiswa', regulation_number: ethics.regulation_number || '', version_id: ethics.version_id || 'TELU_ETIK_MHS_V1', review_status: 'PENDING_LEGAL_APPROVAL' }
-      : null
+  const firstBasis = violations[0] || ethicsViolations[0] || null
+  const legalBasis = firstBasis
+    ? (violations.length
+      ? { violation_id: firstBasis.id, violation_label: firstBasis.label, clause: firstBasis.clause, regulation_id: firstBasis.regulation_id, regulation_title: firstBasis.regulation_title, regulation_number: firstBasis.regulation_number, version_id: firstBasis.version_id, review_status: firstBasis.review_status }
+      : { ethics_violation_id: firstBasis.id, ethics_violation_label: firstBasis.label, clause: firstBasis.clause, regulation_id: firstBasis.regulation_id, regulation_title: firstBasis.regulation_title, regulation_number: firstBasis.regulation_number, version_id: firstBasis.version_id, review_status: firstBasis.review_status })
+    : null
   return {
     id: existing?.id || `analysis-${Date.now()}`,
     party_id: partyId,
     partyId: String(partyId),
     outcome: payload.outcome,
     track: payload.track,
-    violation_id: payload.violation_id || '',
-    violation_label: violation?.label || '',
-    ethics_violation_id: payload.ethics_violation_id || '',
-    ethics_violation_label: ethics?.label || '',
+    violation_id: violationIds[0] || '',
+    violation_label: violations[0]?.label || '',
+    violation_ids: violationIds,
+    violations,
+    ethics_violation_id: ethicsViolationIds[0] || '',
+    ethics_violation_label: ethicsViolations[0]?.label || '',
+    ethics_violation_ids: ethicsViolationIds,
+    ethics_violations: ethicsViolations,
     sanction_id: sanctionIds[0] || '',
     sanction,
     sanction_ids: sanctionIds,
@@ -900,6 +966,10 @@ export async function getAnalyses(caseId) {
 }
 
 export async function saveAnalysis(caseId, payload) {
+  const rawViolationIds = payload.violation_ids ?? payload.violationIds ?? (payload.violation_id ? [payload.violation_id] : payload.violationId ? [payload.violationId] : [])
+  const violationIds = Array.from(new Set(rawViolationIds.filter(Boolean)))
+  const rawEthicsViolationIds = payload.ethics_violation_ids ?? payload.ethicsViolationIds ?? (payload.ethics_violation_id ? [payload.ethics_violation_id] : payload.ethicsViolationId ? [payload.ethicsViolationId] : [])
+  const ethicsViolationIds = Array.from(new Set(rawEthicsViolationIds.filter(Boolean)))
   const rawSanctionIds = payload.sanction_ids ?? payload.sanctionIds ?? (payload.sanction_id ? [payload.sanction_id] : payload.sanctionId ? [payload.sanctionId] : [])
   const sanctionIds = Array.from(new Set(rawSanctionIds.filter(Boolean)))
   if (!useMock) {
@@ -907,8 +977,8 @@ export async function saveAnalysis(caseId, payload) {
       party_id: Number(payload.party_id ?? payload.partyId),
       outcome: payload.outcome,
       track: payload.track,
-      violation_id: payload.violation_id ?? payload.violationId ?? '',
-      ethics_violation_id: payload.ethics_violation_id ?? payload.ethicsViolationId ?? '',
+      violation_ids: violationIds,
+      ethics_violation_ids: ethicsViolationIds,
       sanction_ids: sanctionIds,
       deliberation_note: payload.deliberation_note ?? payload.deliberationNote ?? '',
       master_version_id: payload.master_version_id ?? payload.masterVersionId ?? '',
@@ -947,13 +1017,17 @@ export async function saveConclusion(id, payload) {
         description: rec.description || '',
       }
     })
+    // R26: hasil kesimpulan diturunkan backend dari agregat analisis per
+    // terlapor; klien tidak lagi mengirim field result.
     return apiRequest(`/api/cases/${id}/conclusion`, { method: 'POST', body: JSON.stringify({
-      result: payload.result,
       summary: payload.basis || '',
       recommendations,
     }) })
   }
   return updateMockCase(id, (detail) => {
+    // R26: paritas mock dengan backend — hasil diturunkan dari analisis per
+    // terlapor (ada minimal satu TERBUKTI → TERBUKTI; selain itu TIDAK_TERBUKTI).
+    const derivedResult = (detail.analyses || []).some((analysis) => analysis.outcome === 'TERBUKTI') ? 'TERBUKTI' : 'TIDAK_TERBUKTI'
     const recommendations = (payload.recommendations || []).map((rec) => {
       if (rec.followup_id || rec.followupId) {
         const id = rec.followup_id || rec.followupId
@@ -971,7 +1045,7 @@ export async function saveConclusion(id, payload) {
     })
     detail.conclusion = {
       ...detail.conclusion,
-      result: payload.result,
+      result: derivedResult,
       basis: payload.basis || '',
       recommendations,
       category: recommendations[0]?.categoryLabel || '',

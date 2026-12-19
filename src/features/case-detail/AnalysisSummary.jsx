@@ -15,15 +15,34 @@ const ACTOR_ROLE_LABELS = {
   PEMIMPIN_NON_ASN: 'Pemimpin perguruan tinggi non-ASN',
 }
 
+function basisOf(item = {}) {
+  return {
+    id: item.id || item.violation_id || item.ethics_violation_id || item.violationId || item.ethicsViolationId || '',
+    label: item.label || item.violation_label || item.ethics_violation_label || item.violationLabel || item.ethicsViolationLabel || '',
+    clause: item.clause || null,
+    regulationTitle: item.regulationTitle || item.regulation_title || item.regulation_id || item.regulationId || '',
+    regulationNumber: item.regulationNumber || item.regulation_number || '',
+    versionId: item.versionId || item.version_id || '',
+    reviewStatus: item.reviewStatus || item.review_status || '',
+  }
+}
+
 export function AnalysisReadOnlyCard({ analysis }) {
   const legalBasis = analysis.legalBasis
   const factorList = analysis.factors || []
   const followups = analysis.followups || []
-  const violationLabel = analysis.violationLabel || analysis.ethicsViolationLabel || analysis.violationId || analysis.ethicsViolationId || '—'
+  const violationItems = analysis.violations?.length
+    ? analysis.violations
+    : (analysis.ethicsViolations?.length ? analysis.ethicsViolations : [])
+  // R25: satu analisis bisa memuat beberapa unsur pelanggaran sekaligus.
+  const legalItems = (violationItems.length > 0 ? violationItems : (legalBasis ? [legalBasis] : []))
+    .map(basisOf)
+    .filter((item) => item.id || item.label || item.regulationTitle || item.clause)
+  const violationLabelFallback = analysis.violationLabel || analysis.ethicsViolationLabel || analysis.violationId || analysis.ethicsViolationId || '—'
+  const violationList = legalItems.length > 0 ? legalItems : [{ id: '', label: violationLabelFallback }]
   const sanctions = analysis.sanctions?.length
     ? analysis.sanctions
     : (analysis.sanction ? [analysis.sanction] : (analysis.sanctionIds || []).map((id) => ({ id })))
-  const reviewStatus = analysis.reviewStatus || legalBasis?.review_status || ''
   return <article className="card case-tab-card" style={{ border: '1px solid var(--border)' }}>
     <header className="case-section-heading">
       <div>
@@ -39,19 +58,28 @@ export function AnalysisReadOnlyCard({ analysis }) {
     <dl className="case-info-dl" style={{ display: 'grid', gap: 10, marginTop: 12 }}>
       <div>
         <dt><strong>Unsur pelanggaran</strong></dt>
-        <dd>{violationLabel}{analysis.track === 'KODE_ETIK' ? ' (Kode Etik)' : ''}</dd>
+        <dd>
+          {violationList.length === 1
+            ? <>{violationList[0].label || violationList[0].id}{analysis.track === 'KODE_ETIK' ? ' (Kode Etik)' : ''}</>
+            : <ul style={{ margin: 0, paddingLeft: 18 }}>
+              {violationList.map((item) => <li key={item.id || item.label}>
+                {item.label || item.id}{item.id ? <span className="muted-copy"> ({item.id})</span> : null}
+              </li>)}
+            </ul>}
+        </dd>
       </div>
       <div>
         <dt><strong>Dasar hukum</strong></dt>
         <dd>
-          {legalBasis ? <>
-            {legalBasis.regulation_title || legalBasis.regulation_id}
-            {legalBasis.regulation_number ? ` No. ${legalBasis.regulation_number}` : ''}
-            {legalBasis.clause?.locator ? `, Pasal ${legalBasis.clause.locator}` : ''}
-            {legalBasis.clause?.summary ? ` — ${legalBasis.clause.summary}` : ''}
-            <span className="muted-copy"> (versi {analysis.masterVersionId || legalBasis.version_id || '—'})</span>
-            {reviewStatus === 'PENDING_LEGAL_APPROVAL' && <em style={{ color: '#9a6700' }}> — menunggu persetujuan unit hukum</em>}
-          </> : 'Belum tersedia'}
+          {legalItems.length === 0 ? 'Belum tersedia' : <ul style={{ margin: 0, paddingLeft: 18 }}>
+            {legalItems.map((item, index) => <li key={item.id || index}>
+              {item.regulationTitle}{item.regulationNumber ? ` No. ${item.regulationNumber}` : ''}
+              {item.clause?.locator ? `, Pasal ${item.clause.locator}` : ''}
+              {item.clause?.summary ? ` — ${item.clause.summary}` : ''}
+              <span className="muted-copy"> (versi {analysis.masterVersionId || item.versionId || '—'})</span>
+              {item.reviewStatus === 'PENDING_LEGAL_APPROVAL' && <em style={{ color: '#9a6700' }}> — menunggu persetujuan unit hukum</em>}
+            </li>)}
+          </ul>}
         </dd>
       </div>
       <div>
@@ -85,7 +113,7 @@ export function AnalysisReadOnlyCard({ analysis }) {
         </dd>
       </div>
       <div>
-        <dt><strong>Pertimbangan Satgas</strong></dt>
+        <dt><strong>Pertimbangan Satgas untuk terlapor ini</strong></dt>
         <dd>{analysis.deliberationNote || <span className="muted-copy">—</span>}</dd>
       </div>
       <div>

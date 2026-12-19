@@ -157,7 +157,7 @@ export default function RecommendationPage() {
     </section>
 
     <section className="card official-detail-card">
-      <h2>Dasar pertimbangan Satgas</h2>
+      <h2>Dasar pertimbangan Satgas untuk kesimpulan kasus</h2>
       <p className="official-basis">{record.conclusion.basis}</p>
       <small className="official-muted">Disusun oleh Satgas penanggung jawab.</small>
     </section>
