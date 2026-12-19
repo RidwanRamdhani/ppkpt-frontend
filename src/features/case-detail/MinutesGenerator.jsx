@@ -19,23 +19,24 @@ const personFields = [
 
 const emptyPerson = { name: '', gender: '', id_number: '', unit: '', relation: '', campus: '', phone: '', birth: '' }
 
-const optionalHint = 'Opsional — diisi bila diketahui'
-
-// emptyClass menandai isian yang masih kosong agar mudah dilengkapi.
+// emptyClass menandai isian wajib yang masih kosong agar mudah dilengkapi.
 function emptyClass(value) {
   return String(value ?? '').trim() === '' ? 'minutes-empty' : ''
 }
 
-// countEmpty menghitung isian kosong yang akan tercetak kosong di PDF.
+// countEmpty menghitung isian wajib yang masih kosong (sama dengan aturan
+// wajib backend, termasuk kronologi dan pihak yang dihubungi bila relevan).
 function countEmpty(form) {
   if (!form) return 0
   const personKeys = (withRelation) => personFields.map(([key]) => key).filter((key) => key !== 'relation' || withRelation)
   let empty = 0
   const add = (value) => { if (String(value ?? '').trim() === '') empty += 1 }
-  ;['number', 'subject', 'incident_date', 'incident_location', 'incident_time', 'violence_types', 'evidence_types', 'evidence_note', 'efforts', 'expectation', 'reporter_name', 'author', 'acknowledged_by'].forEach((key) => add(form[key]))
+  ;['number', 'subject', 'incident_date', 'incident_location', 'incident_time', 'violence_types', 'evidence_types', 'evidence_note', 'efforts', 'expectation', 'reporter_name', 'author', 'acknowledged_by', 'attachments'].forEach((key) => add(form[key]))
   personKeys(true).forEach((key) => add(form.reporter?.[key]))
   ;(form.accused || []).forEach((person) => personKeys(false).forEach((key) => add(person[key])))
   ;(form.victims || []).forEach((person) => personKeys(true).forEach((key) => add(person[key])))
+  ;(form.chronology || []).forEach((row) => { add(row.time); add(row.description) })
+  if (form.reported_elsewhere) add(form.reported_to)
   return empty
 }
 
@@ -49,9 +50,9 @@ function PersonFields({ prefix, person, relationLabel, errors, onChange }) {
             key={key}
             className={emptyClass(person[key])}
             id={`${prefix}-${key}`}
-            label={key === 'relation' ? relationLabel : label}
+            label={`${key === 'relation' ? relationLabel : label} *`}
             value={person[key] || ''}
-            placeholder={key === 'birth' ? 'mis. Bandung, 1 Januari 2004 (opsional)' : optionalHint}
+            placeholder={key === 'birth' ? 'mis. Bandung, 1 Januari 2004' : undefined}
             maxLength={200}
             error={errors[`${prefix}.${key}`]}
             onChange={(event) => onChange({ ...person, [key]: event.target.value })}
@@ -66,7 +67,7 @@ function PeopleSection({ title, noun, prefix, list, relationLabel, errors, onCha
   return (
     <fieldset className="assign-fieldset">
       <legend>{title}</legend>
-      {list.length === 0 && <p className="staff-note" style={{ marginBottom: 12 }}>Belum ada data {noun.toLowerCase()} di kasus ini. Tambahkan bila perlu, atau biarkan kosong untuk diisi tangan.</p>}
+      {list.length === 0 && <p className="staff-note" style={{ marginBottom: 12 }}>Belum ada data {noun.toLowerCase()} di kasus ini. Tambahkan minimal satu {noun.toLowerCase()}.</p>}
       {list.map((person, index) => (
         <div className="minutes-person" key={index}>
           {list.length > 1 && <h4>{noun} {index + 1}</h4>}
@@ -81,6 +82,7 @@ function PeopleSection({ title, noun, prefix, list, relationLabel, errors, onCha
         </div>
       ))}
       <Button variant="outline" onClick={() => onChange([...list, { ...emptyPerson }])} disabled={list.length >= 10}>+ Tambah {noun.toLowerCase()}</Button>
+      {errors[prefix] && <div className="error-text" role="alert">{errors[prefix]}</div>}
     </fieldset>
   )
 }
@@ -176,11 +178,11 @@ export default function MinutesGenerator({ caseId, caseNumber, onSave, onClose }
     if (ok) onClose()
   }
 
-  const field = (key, label, props = {}) => (
-    <Input id={`minutes-${key}`} className={emptyClass(form[key])} label={label} value={form[key] || ''} placeholder={optionalHint} maxLength={200} error={fieldErrors[key]} onChange={(event) => set(key, event.target.value)} {...props} />
+  const field = (key, label, props = {}, required = true) => (
+    <Input id={`minutes-${key}`} className={emptyClass(form[key])} label={required ? `${label} *` : label} value={form[key] || ''} maxLength={200} error={fieldErrors[key]} onChange={(event) => set(key, event.target.value)} {...props} />
   )
-  const area = (key, label, props = {}) => (
-    <Textarea id={`minutes-${key}`} className={emptyClass(form[key])} label={label} value={form[key] || ''} placeholder={optionalHint} maxLength={5000} error={fieldErrors[key]} onChange={(event) => set(key, event.target.value)} {...props} />
+  const area = (key, label, props = {}, required = true) => (
+    <Textarea id={`minutes-${key}`} className={emptyClass(form[key])} label={required ? `${label} *` : label} value={form[key] || ''} maxLength={5000} error={fieldErrors[key]} onChange={(event) => set(key, event.target.value)} {...props} />
   )
   const emptyCount = countEmpty(form)
   const savedAt = form?.saved_at ? new Date(form.saved_at).toLocaleString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''
@@ -201,7 +203,7 @@ export default function MinutesGenerator({ caseId, caseNumber, onSave, onClose }
             <p className="staff-note">
               {step === 'preview'
                 ? 'Periksa isi berita acara. Setelah disimpan, berkas tercatat sebagai berita acara kasus ini.'
-                : 'Data diisi otomatis dari laporan. Lengkapi atau koreksi bila perlu; isian yang kosong tetap tercetak kosong agar dapat diisi tangan.'}
+                : 'Data diisi otomatis dari laporan. Lengkapi semua isian wajib sebelum menyusun berita acara.'}
             </p>
           </div>
           <button type="button" className="modal-close" aria-label="Tutup" onClick={onClose} disabled={busy}>×</button>
@@ -234,7 +236,7 @@ export default function MinutesGenerator({ caseId, caseNumber, onSave, onClose }
             )}
             {emptyCount > 0 && (
               <div className="notice-box minutes-empty-note">
-                <strong>{emptyCount} isian masih kosong</strong> (ditandai kuning). Semuanya opsional; isian yang dibiarkan kosong tetap tercetak kosong agar bisa diisi tangan. Isian tersimpan bersama berita acara sehingga tidak perlu diketik ulang.
+                <strong>{emptyCount} isian wajib belum terisi</strong> (ditandai kuning) — lengkapi sebelum menyusun berita acara.
               </div>
             )}
 
@@ -260,20 +262,21 @@ export default function MinutesGenerator({ caseId, caseNumber, onSave, onClose }
               <div className="staff-form-grid">
                 {area('incident_date', 'Tanggal Kejadian', { rows: 3 })}
                 {area('incident_location', 'Lokasi Kejadian', { rows: 3 })}
-                {area('incident_time', 'Waktu Kejadian', { rows: 3, placeholder: 'mis. 1. sekitar pukul 19.00 WIB (opsional)' })}
+                {area('incident_time', 'Waktu Kejadian', { rows: 3, placeholder: 'mis. 1. sekitar pukul 19.00 WIB' })}
                 {field('violence_types', 'Jenis Kekerasan yang Dilakukan')}
               </div>
-              <h4 className="assign-subheading">Rincian Kejadian</h4>
+              <h4 className="assign-subheading">Rincian Kejadian *</h4>
               <div className="minutes-chronology">
                 {form.chronology.map((row, index) => (
                   <div className="minutes-chronology-row" key={index}>
                     <span className="minutes-row-number">{index + 1}.</span>
                     <Input id={`minutes-chronology-${index}-time`} aria-label={`Waktu baris ${index + 1}`} placeholder="Waktu" value={row.time} maxLength={200} error={fieldErrors[`chronology.${index}.time`]} onChange={(event) => setRow(index, 'time', event.target.value)} />
                     <Textarea id={`minutes-chronology-${index}-description`} aria-label={`Kronologis baris ${index + 1}`} placeholder="Kronologis" value={row.description} maxLength={5000} error={fieldErrors[`chronology.${index}.description`]} onChange={(event) => setRow(index, 'description', event.target.value)} />
-                    <Button variant="outline" aria-label={`Hapus baris ${index + 1}`} onClick={() => set('chronology', form.chronology.filter((_, i) => i !== index))}>Hapus</Button>
+                    <Button variant="outline" aria-label={`Hapus baris ${index + 1}`} disabled={form.chronology.length <= 1} onClick={() => set('chronology', form.chronology.filter((_, i) => i !== index))}>Hapus</Button>
                   </div>
                 ))}
               </div>
+              {fieldErrors.chronology && <div className="error-text" role="alert">{fieldErrors.chronology}</div>}
               <Button variant="outline" onClick={() => set('chronology', [...form.chronology, { time: '', description: '' }])} disabled={form.chronology.length >= 50}>+ Tambah baris</Button>
             </fieldset>
 
@@ -286,7 +289,7 @@ export default function MinutesGenerator({ caseId, caseNumber, onSave, onClose }
             <fieldset className="assign-fieldset">
               <legend>6. Tindakan yang Telah Dilakukan</legend>
               <Checkbox id="minutes-reported-elsewhere" label="Sudah melapor ke pihak lain" checked={Boolean(form.reported_elsewhere)} onChange={(event) => set('reported_elsewhere', event.target.checked)} />
-              {field('reported_to', 'Pihak yang dihubungi (jika ya)')}
+              {field('reported_to', form.reported_elsewhere ? 'Pihak yang dihubungi' : 'Pihak yang dihubungi (bila sudah melapor)', {}, Boolean(form.reported_elsewhere))}
               <div style={{ marginTop: 12 }}>{area('efforts', 'Upaya yang telah dilakukan pelapor')}</div>
             </fieldset>
 
@@ -300,7 +303,7 @@ export default function MinutesGenerator({ caseId, caseNumber, onSave, onClose }
               <div className="staff-form-grid">
                 {field('reporter_name', 'Nama Pelapor')}
                 {field('author', 'Pembuat Laporan')}
-                {field('acknowledged_by', 'Mengetahui (Nama)')}
+                {field('acknowledged_by', 'Nama Ketua Satuan Tugas PPKPT')}
               </div>
               <div style={{ marginTop: 12 }}>{area('attachments', 'Lampiran')}</div>
             </fieldset>

@@ -224,7 +224,7 @@ export default function CaseExamTab({ caseData, canEdit, onAction }) {
         {canGenerateMinutes && <Button onClick={() => setShowMinutes(true)} disabled={busy}>Susun Berita Acara</Button>}
       </header>
       {canGenerateMinutes
-        ? <p className="muted-copy">Berita acara dibuat otomatis dari data laporan sesuai format BAP Satgas. Lengkapi data yang belum tersimpan, pratinjau, lalu simpan.</p>
+        ? <p className="muted-copy">Berita acara dibuat otomatis dari data laporan sesuai format BAP Satgas. Lengkapi semua isian wajib, pratinjau, lalu simpan.</p>
         : <p className="muted-copy">{canEdit ? 'Berita acara tidak dapat dibuat pada tahap kasus ini.' : 'Hanya Satgas penanggung jawab yang dapat membuat berita acara.'}</p>}
       {error && !showSessionForm && <p className="error-text" role="alert">{error}</p>}
       {baiFiles.length > 0
