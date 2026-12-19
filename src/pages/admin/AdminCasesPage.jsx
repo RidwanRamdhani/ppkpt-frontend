@@ -62,7 +62,6 @@ function saveBlob(blob, filename) {
 
 function emptyLetter(defaults) {
   return {
-    letterNumber: '',
     letterDate: todayISO(),
     chairName: defaults.chairName || '',
     chairNip: defaults.chairNip || '',
@@ -81,7 +80,6 @@ function validateForm({ userId, reviewDue, examDue, letter }) {
   else if (reviewDue < today) errors.review_due_at = 'Tenggat tidak boleh di masa lalu.'
   if (!examDue) errors.exam_due_at = 'Tenggat pemeriksaan wajib diisi.'
   else if (examDue < today) errors.exam_due_at = 'Tenggat tidak boleh di masa lalu.'
-  if (!letter.letterNumber.trim()) errors['letter.letter_number'] = 'Nomor surat wajib diisi.'
   if (!letter.letterDate) errors['letter.letter_date'] = 'Tanggal surat wajib diisi.'
   if (!letter.chairName.trim()) errors['letter.chair_name'] = 'Nama Ketua Satgas wajib diisi.'
   if (!letter.chairNip.trim()) errors['letter.chair_nip'] = 'NIP Ketua Satgas wajib diisi.'
@@ -252,7 +250,6 @@ export default function AdminCasesPage() {
   }
 
   const letterErrorKeys = {
-    letterNumber: 'letter.letter_number',
     letterDate: 'letter.letter_date',
     chairName: 'letter.chair_name',
     chairNip: 'letter.chair_nip',
@@ -305,7 +302,6 @@ export default function AdminCasesPage() {
       reviewDueAt: reviewDue,
       examDueAt: examDue,
       letter: {
-        letterNumber: letter.letterNumber.trim(),
         letterDate: letter.letterDate,
         chairName: letter.chairName.trim(),
         chairNip: letter.chairNip.trim(),
@@ -359,9 +355,9 @@ export default function AdminCasesPage() {
       setNotice(
         `Penugasan kasus ${selected.caseNumber} disimpan. ${officer?.name || 'Petugas Satgas'} menjadi penanggung jawab `
         + `(tenggat penelaahan ${formatDueDate(previewPayload.reviewDueAt)}, pemeriksaan ${formatDueDate(previewPayload.examDueAt)}) `
-        + `setelah Surat Tugas ${result.letter?.letterNumber || previewPayload.letter.letterNumber} ditandatangani dan diunggah.`,
+        + `setelah Surat Tugas ${result.letter?.letterNumber || '-'} ditandatangani dan diunggah.`,
       )
-      setSavedLetter(result.letter || { letterNumber: previewPayload.letter.letterNumber })
+      setSavedLetter(result.letter || null)
       setStep('upload')
       setLetterDefaults({ chairName: previewPayload.letter.chairName, chairNip: previewPayload.letter.chairNip })
       // NIP yang diisi tersimpan di akun; perbarui daftar agar form berikutnya terisi otomatis.
@@ -597,7 +593,7 @@ export default function AdminCasesPage() {
                   <iframe title="Pratinjau PDF Surat Tugas" src={`${previewUrl}#view=FitH`} />
                 </div>
                 <dl className="letter-preview-summary">
-                  <div><dt>Nomor surat</dt><dd>{previewPayload?.letter.letterNumber}</dd></div>
+                  <div><dt>Nomor surat</dt><dd>Diterbitkan otomatis saat disimpan</dd></div>
                   <div><dt>Akan dikirim kepada (setelah ditandatangani)</dt><dd>{previewPayload?.letter.members.map((member) => nameOf(member.userId)).join(', ')}</dd></div>
                 </dl>
                 {formError && <div className="case-alert case-alert-error" role="alert" style={{ marginTop: 16 }}>{formError}</div>}
@@ -668,19 +664,9 @@ export default function AdminCasesPage() {
                   <fieldset className="assign-fieldset">
                     <legend>Surat Tugas</legend>
                     <p className="staff-note" style={{ marginBottom: 14 }}>
-                      Nomor laporan ({selected.caseNumber}) dan nama petugas diisi otomatis dari sistem sesuai format template surat tugas.
+                      Nomor laporan ({selected.caseNumber}) dan nama petugas diisi otomatis dari sistem. Nomor surat diterbitkan otomatis saat penugasan disimpan.
                     </p>
                     <div className="staff-form-grid">
-                      <Input
-                        label="Nomor surat *"
-                        id="letter-number"
-                        placeholder="mis. 012/ST/PPKPT/XII/2026"
-                        value={letter.letterNumber}
-                        onChange={(event) => updateLetter('letterNumber', event.target.value)}
-                        maxLength={100}
-                        error={fieldErrors['letter.letter_number']}
-                        required
-                      />
                       <Input
                         label="Tanggal surat *"
                         id="letter-date"

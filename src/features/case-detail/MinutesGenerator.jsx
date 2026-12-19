@@ -31,7 +31,7 @@ function countEmpty(form) {
   const personKeys = (withRelation) => personFields.map(([key]) => key).filter((key) => key !== 'relation' || withRelation)
   let empty = 0
   const add = (value) => { if (String(value ?? '').trim() === '') empty += 1 }
-  ;['number', 'subject', 'violence_types', 'evidence_types', 'evidence_note', 'efforts', 'expectation', 'reporter_name', 'author', 'acknowledged_by', 'attachments'].forEach((key) => add(form[key]))
+  ;['subject', 'violence_types', 'evidence_types', 'evidence_note', 'efforts', 'expectation', 'reporter_name', 'author', 'acknowledged_by', 'attachments'].forEach((key) => add(form[key]))
   personKeys(true).forEach((key) => add(form.reporter?.[key]))
   ;(form.accused || []).forEach((person) => personKeys(false).forEach((key) => add(person[key])))
   ;(form.victims || []).forEach((person) => personKeys(true).forEach((key) => add(person[key])))
@@ -258,9 +258,9 @@ export default function MinutesGenerator({ caseId, caseNumber, onSave, onClose }
             <fieldset className="assign-fieldset">
               <legend>Kepala berita acara</legend>
               <div className="staff-form-grid">
-                {field('number', 'Nomor', { placeholder: 'mis. 007/BAP/PPKPT/XII/2026' })}
                 {field('subject', 'Perihal')}
               </div>
+              <p className="staff-note" style={{ marginTop: 8 }}>Nomor berita acara diterbitkan otomatis saat disimpan.</p>
             </fieldset>
 
             <fieldset className="assign-fieldset">

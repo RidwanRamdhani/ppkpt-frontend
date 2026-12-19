@@ -52,7 +52,6 @@ function assignmentBody(payload) {
   }
   if (payload.letter) {
     body.letter = {
-      letter_number: payload.letter.letterNumber,
       letter_date: payload.letter.letterDate,
       chair_name: payload.letter.chairName,
       chair_nip: payload.letter.chairNip,

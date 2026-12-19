@@ -104,7 +104,9 @@ export default function CaseExamTab({ caseData, canEdit, onAction }) {
   async function saveGeneratedMinutes(minutes) {
     const ok = await runExamAction(
       () => saveMinutes(caseData.id, minutes),
-      'Berita acara berhasil dibuat dan disimpan.',
+      (result) => result?.letter_number
+        ? `Berita acara ${result.letter_number} berhasil dibuat dan disimpan.`
+        : 'Berita acara berhasil dibuat dan disimpan.',
     )
     return Boolean(ok)
   }

@@ -130,7 +130,7 @@ export default function CaseDetailPage() {
     setToast(null)
     try {
       const result = await action()
-      showToast(successMessage)
+      showToast(typeof successMessage === 'function' ? successMessage(result) : successMessage)
       void refreshInBackground()
       return result ?? true
     } catch (actionError) {
