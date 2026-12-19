@@ -25,17 +25,19 @@ function emptyClass(value) {
 }
 
 // countEmpty menghitung isian wajib yang masih kosong (sama dengan aturan
-// wajib backend, termasuk kronologi dan pihak yang dihubungi bila relevan).
+// wajib backend, termasuk kejadian dan pihak yang dihubungi bila relevan).
 function countEmpty(form) {
   if (!form) return 0
   const personKeys = (withRelation) => personFields.map(([key]) => key).filter((key) => key !== 'relation' || withRelation)
   let empty = 0
   const add = (value) => { if (String(value ?? '').trim() === '') empty += 1 }
-  ;['number', 'subject', 'incident_date', 'incident_location', 'incident_time', 'violence_types', 'evidence_types', 'evidence_note', 'efforts', 'expectation', 'reporter_name', 'author', 'acknowledged_by', 'attachments'].forEach((key) => add(form[key]))
+  ;['number', 'subject', 'violence_types', 'evidence_types', 'evidence_note', 'efforts', 'expectation', 'reporter_name', 'author', 'acknowledged_by', 'attachments'].forEach((key) => add(form[key]))
   personKeys(true).forEach((key) => add(form.reporter?.[key]))
   ;(form.accused || []).forEach((person) => personKeys(false).forEach((key) => add(person[key])))
   ;(form.victims || []).forEach((person) => personKeys(true).forEach((key) => add(person[key])))
-  ;(form.chronology || []).forEach((row) => { add(row.time); add(row.description) })
+  const incidents = form.incidents || []
+  if (incidents.length === 0) empty += 1
+  incidents.forEach((incident) => { ['date_start', 'location', 'description'].forEach((key) => add(incident[key])) })
   if (form.reported_elsewhere) add(form.reported_to)
   return empty
 }
@@ -146,11 +148,24 @@ export default function MinutesGenerator({ caseId, caseNumber, onSave, onClose }
     setForm((current) => ({ ...current, [key]: value }))
   }
 
-  function setRow(index, key, value) {
+  function setIncident(index, key, value) {
     setForm((current) => ({
       ...current,
-      chronology: current.chronology.map((row, i) => (i === index ? { ...row, [key]: value } : row)),
+      incidents: current.incidents.map((item, i) => (i === index ? { ...item, [key]: value } : item)),
     }))
+  }
+
+  function addIncident() {
+    setForm((current) => ({
+      ...current,
+      incidents: [...current.incidents, { date_start: '', date_end: '', time: '', location: '', description: '' }],
+    }))
+  }
+
+  function removeIncident(index) {
+    setForm((current) => current.incidents.length <= 1
+      ? current
+      : { ...current, incidents: current.incidents.filter((_, i) => i !== index) })
   }
 
   async function generate(event) {
@@ -258,26 +273,64 @@ export default function MinutesGenerator({ caseId, caseNumber, onSave, onClose }
 
             <fieldset className="assign-fieldset">
               <legend>4. Kronologi Kejadian</legend>
-              <p className="staff-note" style={{ marginBottom: 12 }}>Untuk beberapa kejadian, tulis satu baris per kejadian dengan nomor yang sama seperti tabel rincian.</p>
-              <div className="staff-form-grid">
-                {area('incident_date', 'Tanggal Kejadian', { rows: 3 })}
-                {area('incident_location', 'Lokasi Kejadian', { rows: 3 })}
-                {area('incident_time', 'Waktu Kejadian', { rows: 3, placeholder: 'mis. 1. sekitar pukul 19.00 WIB' })}
-                {field('violence_types', 'Jenis Kekerasan yang Dilakukan')}
-              </div>
-              <h4 className="assign-subheading">Rincian Kejadian *</h4>
-              <div className="minutes-chronology">
-                {form.chronology.map((row, index) => (
-                  <div className="minutes-chronology-row" key={index}>
-                    <span className="minutes-row-number">{index + 1}.</span>
-                    <Input id={`minutes-chronology-${index}-time`} aria-label={`Waktu baris ${index + 1}`} placeholder="Waktu" value={row.time} maxLength={200} error={fieldErrors[`chronology.${index}.time`]} onChange={(event) => setRow(index, 'time', event.target.value)} />
-                    <Textarea id={`minutes-chronology-${index}-description`} aria-label={`Kronologis baris ${index + 1}`} placeholder="Kronologis" value={row.description} maxLength={5000} error={fieldErrors[`chronology.${index}.description`]} onChange={(event) => setRow(index, 'description', event.target.value)} />
-                    <Button variant="outline" aria-label={`Hapus baris ${index + 1}`} disabled={form.chronology.length <= 1} onClick={() => set('chronology', form.chronology.filter((_, i) => i !== index))}>Hapus</Button>
+              <p className="staff-note" style={{ marginBottom: 12 }}>Isi tiap kejadian seperti pada form pelaporan; beberapa kejadian ditambahkan satu per satu.</p>
+              {form.incidents.map((incident, index) => (
+                <div className="minutes-person" key={index}>
+                  {form.incidents.length > 1 && <h4>Kejadian {index + 1}</h4>}
+                  <div className="staff-form-grid">
+                    <Input
+                      id={`minutes-incident-${index}-date-start`}
+                      type="date"
+                      label="Tanggal kejadian *"
+                      className={emptyClass(incident.date_start)}
+                      value={incident.date_start || ''}
+                      error={fieldErrors[`incidents.${index}.date_start`]}
+                      onChange={(event) => setIncident(index, 'date_start', event.target.value)}
+                    />
+                    <Input
+                      id={`minutes-incident-${index}-date-end`}
+                      type="date"
+                      label="Sampai tanggal (jika rentang)"
+                      value={incident.date_end || ''}
+                      error={fieldErrors[`incidents.${index}.date_end`]}
+                      onChange={(event) => setIncident(index, 'date_end', event.target.value)}
+                    />
+                    <Input
+                      id={`minutes-incident-${index}-time`}
+                      label="Waktu / jam (opsional)"
+                      placeholder="mis. sekitar pukul 19.00"
+                      value={incident.time || ''}
+                      maxLength={200}
+                      error={fieldErrors[`incidents.${index}.time`]}
+                      onChange={(event) => setIncident(index, 'time', event.target.value)}
+                    />
+                    <Input
+                      id={`minutes-incident-${index}-location`}
+                      label="Lokasi *"
+                      className={emptyClass(incident.location)}
+                      value={incident.location || ''}
+                      maxLength={200}
+                      error={fieldErrors[`incidents.${index}.location`]}
+                      onChange={(event) => setIncident(index, 'location', event.target.value)}
+                    />
                   </div>
-                ))}
-              </div>
-              {fieldErrors.chronology && <div className="error-text" role="alert">{fieldErrors.chronology}</div>}
-              <Button variant="outline" onClick={() => set('chronology', [...form.chronology, { time: '', description: '' }])} disabled={form.chronology.length >= 50}>+ Tambah baris</Button>
+                  <div style={{ marginTop: 12 }}>
+                    <Textarea
+                      id={`minutes-incident-${index}-description`}
+                      label="Uraian kejadian *"
+                      className={emptyClass(incident.description)}
+                      value={incident.description || ''}
+                      maxLength={5000}
+                      error={fieldErrors[`incidents.${index}.description`]}
+                      onChange={(event) => setIncident(index, 'description', event.target.value)}
+                    />
+                  </div>
+                  <Button variant="outline" onClick={() => removeIncident(index)} disabled={form.incidents.length <= 1} style={{ marginTop: 10 }}>Hapus kejadian</Button>
+                </div>
+              ))}
+              {fieldErrors.incidents && <div className="error-text" role="alert">{fieldErrors.incidents}</div>}
+              <Button variant="outline" onClick={addIncident} disabled={form.incidents.length >= 50}>+ Tambah kejadian</Button>
+              <div style={{ marginTop: 14 }}>{field('violence_types', 'Jenis Kekerasan yang Dilakukan')}</div>
             </fieldset>
 
             <fieldset className="assign-fieldset">
@@ -302,7 +355,7 @@ export default function MinutesGenerator({ caseId, caseNumber, onSave, onClose }
               <legend>8. Pernyataan Pelapor</legend>
               <div className="staff-form-grid">
                 {field('reporter_name', 'Nama Pelapor')}
-                {field('author', 'Pembuat Laporan')}
+                {field('author', 'Penyusun Berita Acara')}
                 {field('acknowledged_by', 'Nama Ketua Satuan Tugas PPKPT')}
               </div>
               <div style={{ marginTop: 12 }}>{area('attachments', 'Lampiran')}</div>

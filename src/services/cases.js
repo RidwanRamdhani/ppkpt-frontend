@@ -1349,7 +1349,7 @@ export async function getMinutesDraft(caseId, { fresh = false } = {}) {
     ...draft,
     accused: draft.accused || [],
     victims: draft.victims || [],
-    chronology: draft.chronology || [],
+    incidents: draft.incidents || [],
   }
 }
 

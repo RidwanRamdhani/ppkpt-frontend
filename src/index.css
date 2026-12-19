@@ -377,16 +377,9 @@ button, a, input, select, textarea { outline-offset: 3px; }
 .minutes-modal { width: min(860px, 100%); }
 .minutes-person { margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px dashed var(--border); }
 .minutes-person h4 { margin: 0 0 10px; font-size: 14px; }
-.minutes-chronology { display: grid; gap: 10px; margin: 10px 0 12px; }
-.minutes-chronology-row { display: grid; grid-template-columns: 28px minmax(120px, 200px) minmax(0, 1fr) auto; gap: 10px; align-items: start; }
-.minutes-chronology-row textarea { min-height: 60px !important; }
-.minutes-row-number { padding-top: 12px; font-weight: 700; color: var(--muted); }
 .minutes-empty .field { border-color: #fcd34d; background: #fffbeb; }
 .minutes-empty-note { line-height: 1.6; font-size: 13px; }
 .minutes-saved-note { margin-bottom: 14px; flex-wrap: wrap; }
-@media (max-width: 640px) {
-  .minutes-chronology-row { grid-template-columns: 1fr; }
-}
 
 /* Surat Tugas pada detail kasus (Satgas) */
 .assignment-letter-card { margin: 16px 0; padding: 18px 20px; }
