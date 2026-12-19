@@ -709,7 +709,7 @@ export async function continueReview(id) {
   if (!useMock) return apiRequest(`/api/cases/${id}/review/continue`, { method: 'POST' })
   return updateMockCase(id, (detail) => {
     if (detail.status !== 'PENELAAHAN') {
-      const error = new Error('Kasus hanya dapat dilanjutkan saat status PENELAAHAN.')
+      const error = new Error('Kasus hanya dapat dilanjutkan saat kasus berada pada tahap Penelaahan.')
       error.status = 409
       throw error
     }
@@ -992,7 +992,7 @@ export async function saveAnalysis(caseId, payload) {
   }
   return updateMockCase(caseId, (detail) => {
     if (detail.status !== 'PEMERIKSAAN') {
-      const error = new Error('Analisis hanya dapat disimpan saat status PEMERIKSAAN.')
+      const error = new Error('Analisis hanya dapat disimpan saat kasus berada pada tahap Pemeriksaan.')
       error.status = 409
       throw error
     }

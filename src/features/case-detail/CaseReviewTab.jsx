@@ -135,7 +135,7 @@ export default function CaseReviewTab({ caseData, canEdit, onAction }) {
         {!canContinue && <span className="muted-copy">Simpan hasil penelaahan dengan pilihan DILANJUTKAN sebelum melanjutkan.</span>}
       </div>}
       {isReviewStage && !canEdit && <p className="muted-copy" style={{ marginTop: 12 }}>Hanya Satgas penanggung jawab yang dapat mengubah penelaahan.</p>}
-      {!isReviewStage && <p className="muted-copy" style={{ marginTop: 12 }}>Catatan penelaahan hanya dapat diubah saat status PENELAAHAN.</p>}
+      {!isReviewStage && <p className="muted-copy" style={{ marginTop: 12 }}>Catatan penelaahan hanya dapat diubah saat kasus berada pada tahap Penelaahan.</p>}
     </section>
 
     {canReview && <section className="card case-tab-card">

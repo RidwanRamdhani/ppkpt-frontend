@@ -558,7 +558,7 @@ export default function AdminCasesPage() {
                     ? 'Periksa isi surat tugas. Menyimpan belum menetapkan penanggung jawab dan belum mengirim surat: surat harus ditandatangani Ketua Satgas terlebih dahulu.'
                     : step === 'upload'
                       ? 'Penugasan tersimpan sebagai draf. Unduh draf, minta tanda tangan Ketua Satgas, lalu upload PDF bertanda tangan.'
-                      : 'Isi data penugasan dan surat tugas, lalu generate surat untuk diperiksa sebelum menyimpan.'}
+                      : 'Isi data penugasan dan surat tugas, lalu susun surat untuk diperiksa sebelum menyimpan.'}
                 </p>
               </div>
               <button type="button" className="modal-close" aria-label="Tutup" onClick={closeCase} disabled={busy}>×</button>
@@ -721,8 +721,8 @@ export default function AdminCasesPage() {
                         </div>
                         <Input
                           id="letter-lead-nip"
-                          aria-label="NIP/NIM penanggung jawab"
-                          placeholder="NIP/NIM (opsional)"
+                          aria-label="NIP/NIM penanggung jawab (opsional)"
+                          placeholder="mis. 12345678"
                           value={letter.leadNip}
                           onChange={(event) => updateLetter('leadNip', event.target.value)}
                           maxLength={30}
@@ -738,8 +738,8 @@ export default function AdminCasesPage() {
                           </div>
                           <Input
                             id={`letter-member-nip-${member.userId}`}
-                            aria-label={`NIP/NIM ${nameOf(member.userId)}`}
-                            placeholder="NIP/NIM (opsional)"
+                            aria-label={`NIP/NIM ${nameOf(member.userId)} (opsional)`}
+                            placeholder="mis. 12345678"
                             value={member.nip}
                             onChange={(event) => updateMemberNip(member.userId, event.target.value)}
                             maxLength={30}
@@ -770,7 +770,7 @@ export default function AdminCasesPage() {
 
                   <div className="staff-form-footer">
                     <Button variant="outline" onClick={closeCase} disabled={busy}>Batal</Button>
-                    <Button type="submit" disabled={busy || satgas.length === 0}>{previewing ? 'Membuat surat...' : 'Generate Surat Tugas'}</Button>
+                    <Button type="submit" disabled={busy || satgas.length === 0}>{previewing ? 'Membuat surat...' : 'Susun Surat Tugas'}</Button>
                   </div>
                 </form>
 

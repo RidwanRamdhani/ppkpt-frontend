@@ -357,7 +357,7 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
     if (number === 5) {
       if (form.outcome === 'TERBUKTI') {
         if (!form.followupIds.includes(SANCTION_FOLLOWUP_ID)) {
-          return 'Centang rekomendasi "Sanksi administratif" (R04) untuk terlapor yang terbukti.'
+          return 'Centang rekomendasi "Sanksi administratif" untuk terlapor yang terbukti.'
         }
         if (form.sanctionIds.length === 0) return 'Pilih minimal satu sanksi.'
       } else if (form.followupIds.length === 0) {
@@ -591,7 +591,7 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
     {step === 5 && <div>
       <p className="muted-copy" style={{ marginBottom: 10 }}>
         Pilih rekomendasi Satgas untuk terlapor ini ({form.outcome === 'TERBUKTI' ? 'terbukti' : 'tidak terbukti'}).
-        Tindak lanjut untuk korban/saksi/kebijakan (R05–R08) dipilih pada bagian kesimpulan kasus.
+        Tindak lanjut untuk korban, saksi, dan kebijakan dipilih pada bagian kesimpulan kasus.
       </p>
       {!form.outcome && <p className="muted-copy">Pilih hasil analisis pada langkah 2 untuk memuat rekomendasi.</p>}
       {form.outcome && visibleFollowups.length === 0 && <p className="muted-copy">Tidak ada rekomendasi per terlapor untuk hasil ini.</p>}

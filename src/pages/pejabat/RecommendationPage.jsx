@@ -107,8 +107,8 @@ export default function RecommendationPage() {
     setSaving(true)
     try {
       await recordDecision(id, { outcome, date, sanctionDetail })
-      const refreshed = await refresh()
-      showToast(refreshed ? 'Keputusan berhasil disimpan.' : 'Keputusan berhasil disimpan.')
+      await refresh()
+      showToast('Keputusan berhasil disimpan.')
     } catch (saveError) {
       showToast(saveError.message || 'Keputusan gagal disimpan.', 'error')
     } finally { setSaving(false) }

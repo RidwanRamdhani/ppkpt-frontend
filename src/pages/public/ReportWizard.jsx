@@ -94,10 +94,11 @@ const emptyIncident = () => ({
 const emptyLink = () => ({ id: newRowId(), url: '', note: '' })
 const emptyWitness = () => ({ id: newRowId(), name: '', contact: '', involvement: '', note: '' })
 
-// Isian bertanda (opsional) membantu Satgas melengkapi Berita Acara
-// Pengaduan; boleh dikosongkan.
+// Kolom opsional boleh dilewati; reassure dulu (laporan tetap diproses),
+// baru sebutkan manfaat melengkapi. Istilah dokumen internal tidak
+// ditampilkan ke pelapor.
 function OptionalNote() {
-  return <p style={{ color: 'var(--muted)', fontSize: 13, margin: '12px 0 0' }}>Isian bertanda (opsional) boleh dikosongkan, tetapi membantu Satgas melengkapi Berita Acara Pengaduan.</p>
+  return <p style={{ color: 'var(--muted)', fontSize: 13, margin: '12px 0 0' }}>Kolom bertanda (opsional) dapat Anda lewati — laporan Anda tetap diproses. Jika Anda mengetahuinya, data ini membantu Satgas menindaklanjuti laporan Anda lebih cepat.</p>
 }
 
 const isHttpUrl = (value) => /^https?:\/\/[^\s]+$/i.test(String(value || '').trim())

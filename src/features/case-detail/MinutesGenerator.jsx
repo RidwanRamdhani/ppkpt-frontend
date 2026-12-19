@@ -19,7 +19,7 @@ const personFields = [
 
 const emptyPerson = { name: '', gender: '', id_number: '', unit: '', relation: '', campus: '', phone: '', birth: '' }
 
-const optionalHint = 'Opsional — belum ada di data kasus'
+const optionalHint = 'Opsional — diisi bila diketahui'
 
 // emptyClass menandai isian yang masih kosong agar mudah dilengkapi.
 function emptyClass(value) {
@@ -197,7 +197,7 @@ export default function MinutesGenerator({ caseId, caseNumber, onSave, onClose }
       >
         <div className="modal-heading">
           <div>
-            <h2 id="minutes-dialog-title">{step === 'preview' ? 'Pratinjau Berita Acara' : 'Generate Berita Acara'} — {caseNumber}</h2>
+            <h2 id="minutes-dialog-title">{step === 'preview' ? 'Pratinjau Berita Acara' : 'Susun Berita Acara'} — {caseNumber}</h2>
             <p className="staff-note">
               {step === 'preview'
                 ? 'Periksa isi berita acara. Setelah disimpan, berkas tercatat sebagai berita acara kasus ini.'
@@ -234,9 +234,7 @@ export default function MinutesGenerator({ caseId, caseNumber, onSave, onClose }
             )}
             {emptyCount > 0 && (
               <div className="notice-box minutes-empty-note">
-                <strong>{emptyCount} isian masih kosong</strong> (ditandai kuning). Semuanya opsional, misalnya Nomor WA terlapor,
-                Hubungan dengan Terlapor, atau Tempat, Tanggal Lahir. Isian yang dibiarkan kosong tercetak kosong agar bisa diisi tangan.
-                Isian disimpan bersama Berita Acara sehingga tidak perlu diketik ulang.
+                <strong>{emptyCount} isian masih kosong</strong> (ditandai kuning). Semuanya opsional; isian yang dibiarkan kosong tetap tercetak kosong agar bisa diisi tangan. Isian tersimpan bersama berita acara sehingga tidak perlu diketik ulang.
               </div>
             )}
 
@@ -310,7 +308,7 @@ export default function MinutesGenerator({ caseId, caseNumber, onSave, onClose }
             {error && <div className="case-alert case-alert-error" role="alert">{error}</div>}
             <div className="staff-form-footer">
               <Button variant="outline" onClick={onClose} disabled={busy}>Batal</Button>
-              <Button type="submit" disabled={busy}>{busy ? 'Membuat berita acara...' : 'Generate Berita Acara'}</Button>
+              <Button type="submit" disabled={busy}>{busy ? 'Membuat berita acara...' : 'Susun Berita Acara'}</Button>
             </div>
           </form>
         )}

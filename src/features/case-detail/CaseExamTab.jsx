@@ -69,7 +69,7 @@ export default function CaseExamTab({ caseData, canEdit, onAction }) {
     event.preventDefault()
     setError('')
     if (!canExamine) {
-      setError('Sesi pemeriksaan hanya dapat dicatat saat status PEMERIKSAAN.')
+      setError('Sesi pemeriksaan hanya dapat dicatat saat kasus berada pada tahap Pemeriksaan.')
       return
     }
     if (!sessions.date || !sessions.summary.trim()) {
@@ -140,7 +140,7 @@ export default function CaseExamTab({ caseData, canEdit, onAction }) {
         <h2>Sesi pemeriksaan</h2>
         {canExamine && <Button variant="outline" disabled={busy} onClick={() => setShowSessionForm((value) => !value)}>{showSessionForm ? 'Tutup form' : '+ Tambah sesi'}</Button>}
       </header>
-      {!isExamStage && <p className="muted-copy">Sesi pemeriksaan dapat dicatat saat status PEMERIKSAAN.</p>}
+      {!isExamStage && <p className="muted-copy">Sesi pemeriksaan dapat dicatat saat kasus berada pada tahap Pemeriksaan.</p>}
       {isExamStage && !canEdit && <p className="muted-copy">Hanya Satgas penanggung jawab yang dapat menambah sesi pemeriksaan.</p>}
 
       {sessionList.length > 0 ? <div className="table-scroll"><table className="data-table">
@@ -221,7 +221,7 @@ export default function CaseExamTab({ caseData, canEdit, onAction }) {
     <section className="card case-tab-card">
       <header className="case-section-heading">
         <h2>Berita acara pengaduan</h2>
-        {canGenerateMinutes && <Button onClick={() => setShowMinutes(true)} disabled={busy}>Generate Berita Acara</Button>}
+        {canGenerateMinutes && <Button onClick={() => setShowMinutes(true)} disabled={busy}>Susun Berita Acara</Button>}
       </header>
       {canGenerateMinutes
         ? <p className="muted-copy">Berita acara dibuat otomatis dari data laporan sesuai format BAP Satgas. Lengkapi data yang belum tersimpan, pratinjau, lalu simpan.</p>

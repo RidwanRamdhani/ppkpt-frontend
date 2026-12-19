@@ -188,9 +188,9 @@ export default function CaseConclusionTab({ caseData, canEdit, onAction }) {
       <div style={{ marginTop: 16 }}>
         <h3 style={{ fontSize: 15 }}>Tindak lanjut tingkat kasus yang direkomendasikan {result === 'TERBUKTI' ? '*' : ''}</h3>
         {!result && <p className="muted-copy">Tindak lanjut tingkat kasus dimuat setelah hasil kesimpulan dapat ditentukan dari analisis per terlapor.</p>}
-        {result === 'TIDAK_TERBUKTI' && <p className="muted-copy">Hasil tidak terbukti tidak memiliki tindak lanjut tingkat kasus. Pemulihan terlapor (R01–R03) dicatat pada analisis per terlapor.</p>}
+        {result === 'TIDAK_TERBUKTI' && <p className="muted-copy">Hasil tidak terbukti tidak memiliki tindak lanjut tingkat kasus. Pemulihan terlapor dicatat pada analisis per terlapor.</p>}
         {result === 'TERBUKTI' && <>
-          <p className="muted-copy" style={{ marginBottom: 8 }}>Untuk korban, saksi, dan kebijakan (R05–R08). Sanksi administratif (R04) dicatat pada analisis per terlapor.</p>
+          <p className="muted-copy" style={{ marginBottom: 8 }}>Untuk korban, saksi, dan kebijakan. Sanksi administratif dicatat pada analisis per terlapor.</p>
           {followups.length === 0 && <p className="muted-copy">Tidak ada pilihan tindak lanjut untuk hasil ini.</p>}
           {followups.map((followup) => <div key={followup.id} style={{ marginBottom: 4 }}>
             <Checkbox
@@ -213,7 +213,7 @@ export default function CaseConclusionTab({ caseData, canEdit, onAction }) {
         </div>}
       </div>
 
-      <div style={{ marginTop: 16 }}><Textarea label="Dasar pertimbangan Satgas untuk kesimpulan kasus *" id="conclusion-basis" value={basis} disabled={readOnly} placeholder="Ringkas proses penelaahan dan pemeriksaan, lalu jelaskan alasan paket rekomendasi tingkat kasus (R05–R08) — tidak perlu mengulang pertimbangan per terlapor." onChange={(event) => setBasis(event.target.value)} /></div>
+      <div style={{ marginTop: 16 }}><Textarea label="Dasar pertimbangan Satgas untuk kesimpulan kasus *" id="conclusion-basis" value={basis} disabled={readOnly} placeholder="Ringkas proses penelaahan dan pemeriksaan, lalu jelaskan alasan paket rekomendasi tingkat kasus — tidak perlu mengulang pertimbangan per terlapor." onChange={(event) => setBasis(event.target.value)} /></div>
       {error && <p className="error-text" role="alert">{error}</p>}
       {canWriteConclusion && <div className="case-action-row"><Button variant="outline" disabled={conclusionDisabled} onClick={saveDraft}>{busy === 'draft' ? 'Menyimpan...' : 'Simpan draf'}</Button><Button disabled={conclusionDisabled} onClick={submit}>{busy === 'submit' ? 'Memproses...' : 'Ajukan ke pejabat'}</Button>{(!analysisComplete || !result) && <span className="muted-copy">Lengkapi analisis semua terlapor terlebih dahulu.</span>}</div>}
     </section>

@@ -134,11 +134,11 @@ export default function LoginPage() {
         result = await enableMFA({ code })
       } else {
         if (code && recovery) {
-          setError('Isi salah satu saja: kode authenticator atau kode pemulihan.')
+          setError('Isi salah satu saja: kode autentikasi atau kode pemulihan.')
           return
         }
         if (!code && !recovery) {
-          setError('Masukkan kode authenticator atau kode pemulihan.')
+          setError('Masukkan kode autentikasi atau kode pemulihan.')
           return
         }
         result = await verifyMFA(recovery ? { recoveryCode: recovery } : { code })
@@ -251,9 +251,9 @@ export default function LoginPage() {
         <Button type="submit" style={{ width: '100%', marginTop: 18 }} disabled={loading}>{loading ? 'Memuat...' : 'Simpan password'}</Button>
       </> : isVerifyingMFA ? <>
         {challenge.enrollmentRequired && mfaSetup && <div className="notice-box" style={{ marginBottom: 16 }}>
-          <p>Pindai kode QR berikut dengan aplikasi authenticator, lalu masukkan kode 6 digit yang muncul.</p>
+          <p>Pindai kode QR berikut dengan aplikasi autentikator, lalu masukkan kode 6 digit yang muncul.</p>
           {mfaSetup.otpauthUrl && <div style={{ display: 'flex', justifyContent: 'center', margin: '12px 0', padding: 12, background: 'white', border: '1px solid var(--border)', borderRadius: 8 }}>
-            <QRCodeSVG value={mfaSetup.otpauthUrl} size={168} level="M" marginSize={2} title="QR pendaftaran authenticator" />
+            <QRCodeSVG value={mfaSetup.otpauthUrl} size={168} level="M" marginSize={2} title="QR pendaftaran autentikator" />
           </div>}
           <p style={{ marginBottom: 6 }}>Tidak bisa memindai? Masukkan kunci ini secara manual:</p>
           <strong style={{ display: 'block', wordBreak: 'break-all', marginBottom: 10 }}>{mfaSetup.secret}</strong>
@@ -262,7 +262,7 @@ export default function LoginPage() {
             {mfaSetup.otpauthUrl && <Button variant="outline" onClick={() => copyValue(mfaSetup.otpauthUrl, 'uri')}>{copied === 'uri' ? 'Tautan tersalin' : 'Salin tautan otpauth'}</Button>}
           </div>
         </div>}
-        <Input label="Kode authenticator" id="mfa-code" inputMode="numeric" autoComplete="one-time-code" value={mfaCode} onChange={handleMFACodeInput} placeholder="6 digit atau tempel kode pemulihan" required />
+        <Input label="Kode autentikasi (6 digit)" id="mfa-code" inputMode="numeric" autoComplete="one-time-code" value={mfaCode} onChange={handleMFACodeInput} placeholder="6 digit atau kode pemulihan" required />
         {!challenge.enrollmentRequired && <div style={{ marginTop: 16 }}><Input label="Atau kode pemulihan" id="recovery-code" autoComplete="one-time-code" value={recoveryCode} onChange={(event) => setRecoveryCode(event.target.value)} placeholder="XXXX-XXXX-XXXX-XXXX" /></div>}
         <Button type="submit" style={{ width: '100%', marginTop: 18 }} disabled={loading}>{loading ? 'Memeriksa...' : challenge.enrollmentRequired ? 'Aktifkan 2FA' : 'Verifikasi'}</Button>
       </> : <>
