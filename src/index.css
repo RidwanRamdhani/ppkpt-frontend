@@ -159,6 +159,9 @@ button, a, input, select, textarea { outline-offset: 3px; }
 .data-table td { white-space: nowrap; }
 .data-table tbody tr:last-child td { border-bottom: 0; }
 .case-filters { display: grid; grid-template-columns: minmax(180px, 2fr) repeat(3, minmax(140px, 1fr)); gap: 12px; }
+.case-date-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 12px; }
+.case-date-field { flex: 0 1 190px; min-width: 150px; }
+.case-date-presets { display: flex; flex-wrap: wrap; gap: 8px; }
 .manual-section { padding: 20px; }
 .manual-section h2 { font-size: 17px; margin: 0 0 18px; }
 .manual-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin-top: 8px; }
@@ -212,6 +215,11 @@ button, a, input, select, textarea { outline-offset: 3px; }
 .case-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
 .case-section-heading h2 { font-size: 17px; margin: 0; }
 .deadline-badge { border-radius: 999px; padding: 5px 10px; background: #fef3c7; color: #854d0e; font-size: 12px; font-weight: 700; }
+.deadline-cell { display: inline-block; border-radius: 999px; padding: 4px 9px; font-size: 12px; font-weight: 700; }
+.deadline-cell--normal { background: #f1f0ef; color: #57534e; }
+.deadline-cell--near { background: #fef3c7; color: #854d0e; }
+.deadline-cell--overdue { background: #fee2e2; color: #991b1b; }
+.case-urgent-badge { display: inline-block; margin-left: 6px; border-radius: 999px; padding: 2px 8px; background: #fee2e2; color: #991b1b; font-size: 11px; font-weight: 700; }
 .verification-badge { border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 700; }
 .verification-badge--pending { background: #fef3c7; color: #854d0e; }
 .verification-badge--waiting { background: #fee2e2; color: #991b1b; }

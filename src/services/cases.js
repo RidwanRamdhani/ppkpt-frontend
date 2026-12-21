@@ -46,6 +46,23 @@ function mockDeadline(status, daysLeft) {
   }
 }
 
+function mockToday() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date())
+}
+
+// mockNeedsAction meniru definisi needs_action backend untuk mode mock.
+function mockNeedsAction(item) {
+  if (item.status === 'DILAPORKAN' && !item.assignedTo) return true
+  if (item.status === 'PERLU_DILENGKAPI') return true
+  const deadline = mockDeadline(item.status, item.daysLeft)
+  return item.assignedTo === 'Satgas A' && Boolean(deadline) && ['MENDEKATI', 'MELEWATI'].includes(deadline.state)
+}
+
 function memberName(member) {
   return member?.name || ''
 }
@@ -204,6 +221,8 @@ function normalizeListItem(item) {
     violationType: violationTypes.join(', ') || 'Belum ditentukan',
     channel: channelLabels[item.channel] || item.channel,
     assignedTo: memberName(item.assigned_to) || null,
+    caseCondition: item.case_condition || null,
+    deadline: item.deadline || null,
     daysLeft: item.deadline?.days_left ?? null,
     createdAt: displayDate(item.created_at),
     recommendationSubmitted: item.conclusion?.submission_status === 'DIAJUKAN',
@@ -221,11 +240,14 @@ function caseQuery(filters = {}) {
     status: filters.status,
     violation_type: violenceCodes[filters.violationType] || filters.violationType,
     channel: channelCodes[filters.channel] || filters.channel,
+    date_from: filters.dateFrom,
+    date_to: filters.dateTo,
     page: filters.page || 1,
     page_size: filters.pageSize || 10,
     assigned: filters.assigned,
-    needs_action: filters.needsAction,
+    needs_action: filters.needsAction ? 'true' : '',
   }
+  // Kompatibilitas pemanggil lama: filters.date berarti satu hari penuh.
   if (filters.date) {
     values.date_from = filters.date
     values.date_to = filters.date
@@ -377,21 +399,21 @@ function normalizeDetail(detail) {
 }
 
 const mockCases = [
-  { id: '20481735', caseNumber: '20481735', violationType: 'Seksual', channel: 'Portal', status: 'DILAPORKAN', assignedTo: null, daysLeft: 5 },
-  { id: '20481701', caseNumber: '20481701', violationType: 'Psikis', channel: 'Hotline', status: 'PENELAAHAN', assignedTo: 'Satgas C', daysLeft: 3 },
-  { id: '20481622', caseNumber: '20481622', violationType: 'Perundungan', channel: 'Rujukan unit', status: 'PEMERIKSAAN', assignedTo: 'Satgas B', daysLeft: -3 },
-  { id: '20481590', caseNumber: '20481590', violationType: 'Perundungan', channel: 'Rujukan unit', status: 'PEMERIKSAAN', assignedTo: 'Satgas B', daysLeft: 9 },
-  { id: '20481411', caseNumber: '20481411', violationType: 'Fisik', channel: 'Portal', status: 'SELESAI', assignedTo: 'Satgas A', daysLeft: null },
-  { id: '20481333', caseNumber: '20481333', violationType: 'Psikis', channel: 'Tatap muka', status: 'PERLU_DILENGKAPI', assignedTo: 'Satgas A', daysLeft: 4 },
-  { id: '20481290', caseNumber: '20481290', violationType: 'Diskriminasi dan intoleransi', channel: 'Portal', status: 'REKOMENDASI', assignedTo: 'Satgas C', daysLeft: 2 },
-  { id: '20481277', caseNumber: '20481277', violationType: 'Seksual', channel: 'Hotline', status: 'PEMERIKSAAN', assignedTo: 'Satgas A', daysLeft: 18 },
-  { id: '20481144', caseNumber: '20481144', violationType: 'Fisik', channel: 'Rujukan unit', status: 'PENELAAHAN', assignedTo: 'Satgas B', daysLeft: 6 },
-  { id: '20481098', caseNumber: '20481098', violationType: 'Psikis', channel: 'Portal', status: 'KEPUTUSAN', assignedTo: 'Satgas C', daysLeft: null },
-  { id: '20481031', caseNumber: '20481031', violationType: 'Perundungan', channel: 'Tatap muka', status: 'PEMANTAUAN', assignedTo: 'Satgas A', daysLeft: null },
-  { id: '20480987', caseNumber: '20480987', violationType: 'Seksual', channel: 'Portal', status: 'SELESAI', assignedTo: 'Satgas A', daysLeft: null },
-  { id: '20480812', caseNumber: '20480812', violationType: 'Perundungan', channel: 'Hotline', status: 'SELESAI', assignedTo: 'Satgas B', daysLeft: null },
-  { id: '20480655', caseNumber: '20480655', violationType: 'Fisik', channel: 'Rujukan unit', status: 'SELESAI', assignedTo: 'Satgas C', daysLeft: null },
-  { id: '20480547', caseNumber: '20480547', violationType: 'Psikis', channel: 'Portal', status: 'PENELAAHAN', assignedTo: null, daysLeft: 2 },
+  { id: '20481735', caseNumber: '20481735', violationType: 'Seksual', channel: 'Portal', status: 'DILAPORKAN', assignedTo: null, daysLeft: 5, createdAt: '2026-12-19', caseCondition: null },
+  { id: '20481701', caseNumber: '20481701', violationType: 'Psikis', channel: 'Hotline', status: 'PENELAAHAN', assignedTo: 'Satgas C', daysLeft: 3, createdAt: '2026-12-18', caseCondition: null },
+  { id: '20481622', caseNumber: '20481622', violationType: 'Perundungan', channel: 'Rujukan unit', status: 'PEMERIKSAAN', assignedTo: 'Satgas B', daysLeft: -3, createdAt: '2026-12-16', caseCondition: 'DARURAT' },
+  { id: '20481590', caseNumber: '20481590', violationType: 'Perundungan', channel: 'Rujukan unit', status: 'PEMERIKSAAN', assignedTo: 'Satgas B', daysLeft: 9, createdAt: '2026-12-15', caseCondition: null },
+  { id: '20481411', caseNumber: '20481411', violationType: 'Fisik', channel: 'Portal', status: 'SELESAI', assignedTo: 'Satgas A', daysLeft: null, createdAt: '2026-12-12', caseCondition: null },
+  { id: '20481333', caseNumber: '20481333', violationType: 'Psikis', channel: 'Tatap muka', status: 'PERLU_DILENGKAPI', assignedTo: 'Satgas A', daysLeft: 4, createdAt: '2026-12-10', caseCondition: null },
+  { id: '20481290', caseNumber: '20481290', violationType: 'Diskriminasi dan intoleransi', channel: 'Portal', status: 'REKOMENDASI', assignedTo: 'Satgas C', daysLeft: 2, createdAt: '2026-12-08', caseCondition: null },
+  { id: '20481277', caseNumber: '20481277', violationType: 'Seksual', channel: 'Hotline', status: 'PEMERIKSAAN', assignedTo: 'Satgas A', daysLeft: 18, createdAt: '2026-12-05', caseCondition: null },
+  { id: '20481144', caseNumber: '20481144', violationType: 'Fisik', channel: 'Rujukan unit', status: 'PENELAAHAN', assignedTo: 'Satgas B', daysLeft: 6, createdAt: '2026-12-03', caseCondition: null },
+  { id: '20481098', caseNumber: '20481098', violationType: 'Psikis', channel: 'Portal', status: 'KEPUTUSAN', assignedTo: 'Satgas C', daysLeft: null, createdAt: '2026-11-28', caseCondition: null },
+  { id: '20481031', caseNumber: '20481031', violationType: 'Perundungan', channel: 'Tatap muka', status: 'PEMANTAUAN', assignedTo: 'Satgas A', daysLeft: null, createdAt: '2026-11-25', caseCondition: null },
+  { id: '20480987', caseNumber: '20480987', violationType: 'Seksual', channel: 'Portal', status: 'SELESAI', assignedTo: 'Satgas A', daysLeft: null, createdAt: '2026-11-20', caseCondition: null },
+  { id: '20480812', caseNumber: '20480812', violationType: 'Perundungan', channel: 'Hotline', status: 'SELESAI', assignedTo: 'Satgas B', daysLeft: null, createdAt: '2026-11-15', caseCondition: null },
+  { id: '20480655', caseNumber: '20480655', violationType: 'Fisik', channel: 'Rujukan unit', status: 'SELESAI', assignedTo: 'Satgas C', daysLeft: null, createdAt: '2026-11-10', caseCondition: null },
+  { id: '20480547', caseNumber: '20480547', violationType: 'Psikis', channel: 'Portal', status: 'PENELAAHAN', assignedTo: null, daysLeft: 2, createdAt: '2026-11-05', caseCondition: null },
 ]
 let cases = [...mockCases]
 let nextCaseNumber = 20481842
@@ -406,7 +428,7 @@ function createCaseDetail(record) {
   ]
   return {
     ...record,
-    createdAt: '2026-10-02',
+    createdAt: record.createdAt || '2026-10-02',
     deadline: mockDeadline(record.status, record.daysLeft),
     reporter: { name: 'Rina Pelapor', age: 21, gender: 'Perempuan', status: 'Mahasiswa', identity: '1301230001', faculty: 'Informatika / S1 Informatika', whatsapp: '0812xxxxxx01', email: 'rina@example.test' },
     victim: { name: 'Dina Korban', gender: 'Perempuan', status: 'Mahasiswa', faculty: 'Informatika / S1 Informatika', contact: '0813xxxxxx02', relation: 'Teman satu kelas' },
@@ -476,14 +498,26 @@ export async function getCases(filters = {}) {
     return { ...result, items: result.items.map(normalizeListItem), total: Number(result.total) }
   }
 
-  const { search = '', status = '', violationType = '', channel = '', assigned = '', page = 1, pageSize = 10 } = filters
-  const filtered = cases.filter((item) =>
-    item.caseNumber.includes(search) &&
-    (!status || item.status === status) &&
-    (!violationType || item.violationType === violationType) &&
-    (!channel || item.channel === channel) &&
-    (!assigned || (assigned === 'none' ? !item.assignedTo : assigned === 'me' ? item.assignedTo === 'Satgas A' : true)),
-  )
+  const {
+    search = '', status = '', violationType = '', channel = '', assigned = '',
+    dateFrom = '', dateTo = '', needsAction = false, page = 1, pageSize = 10,
+  } = filters
+  const filtered = cases
+    .filter((item) => {
+      const created = item.createdAt || ''
+      return item.caseNumber.includes(search) &&
+        (!status || item.status === status) &&
+        (!violationType || item.violationType === violationType) &&
+        (!channel || item.channel === channel) &&
+        (!dateFrom || created >= dateFrom) &&
+        (!dateTo || created <= dateTo) &&
+        (!assigned || (assigned === 'none' ? !item.assignedTo : assigned === 'me' ? item.assignedTo === 'Satgas A' : true)) &&
+        (!needsAction || mockNeedsAction(item))
+    })
+    // Urutan sama dengan backend: DARURAT dulu, lalu tanggal masuk terbaru.
+    .sort((left, right) => (right.caseCondition === 'DARURAT') - (left.caseCondition === 'DARURAT')
+      || (right.createdAt || '').localeCompare(left.createdAt || '')
+      || right.caseNumber.localeCompare(left.caseNumber))
   const start = (Number(page) - 1) * Number(pageSize)
   const items = filtered.slice(start, start + Number(pageSize)).map((item) => ({
     ...item,
@@ -628,7 +662,7 @@ export async function createCase(payload) {
     return { caseNumber: result.case_number, pin: result.pin }
   }
   const caseNumber = String(nextCaseNumber++)
-  cases = [{ id: caseNumber, caseNumber, violationType: payload.violationTypes?.[0] || 'Belum diverifikasi', channel: payload.channel || 'Tatap muka', status: 'DILAPORKAN', assignedTo: payload.assignToMe ? 'Satgas A' : null, daysLeft: null }, ...cases]
+  cases = [{ id: caseNumber, caseNumber, violationType: payload.violationTypes?.[0] || 'Belum diverifikasi', channel: payload.channel || 'Tatap muka', status: 'DILAPORKAN', assignedTo: payload.assignToMe ? 'Satgas A' : null, daysLeft: null, createdAt: mockToday(), caseCondition: null }, ...cases]
   const detail = createCaseDetail(cases[0])
   if (payload.reporter) {
     detail.reporter = { ...detail.reporter, ...payload.reporter, whatsapp: payload.reporter.contact || '' }

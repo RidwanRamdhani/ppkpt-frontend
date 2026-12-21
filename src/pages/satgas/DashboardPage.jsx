@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Button from '../../components/ui/Button'
+import DeadlineCell from '../../components/ui/DeadlineCell'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { getCases } from '../../services/cases'
 import { getDashboardDistribution, getDashboardSummary, getDashboardWorkload } from '../../services/dashboard'
-import { getDaysLeft, useDeadlineCountdown } from '../../utils/deadline'
+import { getDaysLeft } from '../../utils/deadline'
 
 const cards = [
   ['total', 'Total kasus'],
@@ -15,11 +16,6 @@ const cards = [
 ]
 
 const monthLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
-
-function DeadlineCell({ deadline }) {
-  const { label } = useDeadlineCountdown(deadline?.due_at)
-  return <td>{deadline?.due_at ? label : '—'}</td>
-}
 
 function needsUrgent(item) {
   if (item.status === 'DILAPORKAN') return true
