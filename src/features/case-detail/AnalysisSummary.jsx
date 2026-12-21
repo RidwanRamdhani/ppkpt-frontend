@@ -43,6 +43,17 @@ export function AnalysisReadOnlyCard({ analysis }) {
   const sanctions = analysis.sanctions?.length
     ? analysis.sanctions
     : (analysis.sanction ? [analysis.sanction] : (analysis.sanctionIds || []).map((id) => ({ id })))
+  const customFactors = (analysis.customFactors || analysis.custom_factors || []).map((factor) => ({
+    ...factor,
+    id: factor.id != null ? String(factor.id) : '',
+    evidenceNote: factor.evidenceNote || factor.evidence_note || '',
+  }))
+  const customSanctions = (analysis.customSanctions || analysis.custom_sanctions || []).map((sanction) => ({
+    ...sanction,
+    id: sanction.id != null ? String(sanction.id) : '',
+    label: sanction.label || '',
+    severity: sanction.severity || sanction.level || '',
+  }))
   return <article className="card case-tab-card" style={{ border: '1px solid var(--border)' }}>
     <header className="case-section-heading">
       <div>
@@ -85,9 +96,13 @@ export function AnalysisReadOnlyCard({ analysis }) {
       <div>
         <dt><strong>Faktor</strong></dt>
         <dd>
-          {factorList.length === 0 ? <span className="muted-copy">Tidak ada faktor dipilih.</span> : <ul style={{ margin: 0, paddingLeft: 18 }}>
+          {factorList.length === 0 && customFactors.length === 0 ? <span className="muted-copy">Tidak ada faktor dipilih.</span> : <ul style={{ margin: 0, paddingLeft: 18 }}>
             {factorList.map((factor) => <li key={factor.id || factor.factorId}>
               {factor.label || factor.id} <small className="muted-copy">({factor.kind === 'MITIGATING' ? 'meringankan' : 'memberatkan'})</small>
+              {factor.evidenceNote ? <div className="muted-copy">Bukti: {factor.evidenceNote}</div> : null}
+            </li>)}
+            {customFactors.map((factor, index) => <li key={`custom-factor-${factor.id || index}`}>
+              {factor.label || factor.id} <small className="muted-copy">({factor.kind === 'MITIGATING' ? 'meringankan' : 'memberatkan'}, teks bebas)</small>
               {factor.evidenceNote ? <div className="muted-copy">Bukti: {factor.evidenceNote}</div> : null}
             </li>)}
           </ul>}
@@ -98,7 +113,7 @@ export function AnalysisReadOnlyCard({ analysis }) {
         <dd>
           {analysis.outcome === 'TIDAK_TERBUKTI'
             ? 'Tidak ada sanksi (tidak terbukti)'
-            : sanctions.length === 0
+            : sanctions.length === 0 && customSanctions.length === 0
               ? 'Tidak ada sanksi dipilih'
               : <ul style={{ margin: 0, paddingLeft: 18 }}>
                 {sanctions.map((sanction) => <li key={sanction.id}>
@@ -108,6 +123,11 @@ export function AnalysisReadOnlyCard({ analysis }) {
                   {sanction.level ? ` (${LEVEL_LABELS[sanction.level] || sanction.level})` : ''}
                   {sanction.actor_role ? ` · ${ACTOR_ROLE_LABELS[sanction.actor_role] || sanction.actor_role}` : ''}
                   {sanction.clause?.locator ? `, Pasal ${sanction.clause.locator}` : ''}
+                </li>)}
+                {customSanctions.map((sanction, index) => <li key={`custom-sanction-${sanction.id || index}`}>
+                  {sanction.label || 'Sanksi'}
+                  {sanction.severity ? ` (${LEVEL_LABELS[sanction.severity] || sanction.severity})` : ''}
+                  {' '}<small className="muted-copy">(teks bebas)</small>
                 </li>)}
               </ul>}
         </dd>

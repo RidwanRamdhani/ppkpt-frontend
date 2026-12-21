@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Button from '../../components/ui/Button'
 import Checkbox from '../../components/ui/Checkbox'
+import Input from '../../components/ui/Input'
 import Select from '../../components/ui/Select'
 import Stepper from '../../components/ui/Stepper'
 import Textarea from '../../components/ui/Textarea'
@@ -25,6 +26,9 @@ const ACTOR_ROLE_GROUPS = [
   { value: 'PEMIMPIN_NON_ASN', label: 'Pemimpin perguruan tinggi non-ASN' },
 ]
 const ACTOR_ROLE_LABELS = Object.fromEntries(ACTOR_ROLE_GROUPS.map((item) => [item.value, item.label]))
+// Faktor & sanksi tambahan teks bebas di luar master regulasi.
+const MAX_CUSTOM_FACTORS_PER_KIND = 5
+const MAX_CUSTOM_SANCTIONS = 5
 
 const emptyForm = {
   outcome: '',
@@ -35,11 +39,13 @@ const emptyForm = {
   deliberationNote: '',
   masterVersionId: '',
   factors: {},
+  customFactors: [],
+  customSanctions: [],
   followupIds: [],
 }
 
 function formFromAnalysis(analysis) {
-  if (!analysis) return { ...emptyForm, factors: {}, followupIds: [], sanctionIds: [] }
+  if (!analysis) return { ...emptyForm, factors: {}, followupIds: [], sanctionIds: [], customFactors: [], customSanctions: [] }
   const sanctionIds = analysis.sanctionIds?.length
     ? analysis.sanctionIds
     : (analysis.sanctions?.length ? analysis.sanctions.map((item) => item.id) : (analysis.sanctionId ? [analysis.sanctionId] : []))
@@ -68,6 +74,15 @@ function formFromAnalysis(analysis) {
     deliberationNote: analysis.deliberationNote || '',
     masterVersionId: analysis.masterVersionId || '',
     factors: Object.fromEntries((analysis.factors || []).map((factor) => [factor.id || factor.factorId, factor.evidenceNote || ''])),
+    customFactors: (analysis.customFactors || []).map((factor) => ({
+      kind: factor.kind || 'MITIGATING',
+      label: factor.label || '',
+      evidenceNote: factor.evidenceNote || '',
+    })),
+    customSanctions: (analysis.customSanctions || []).map((sanction) => ({
+      label: sanction.label || '',
+      severity: sanction.severity || '',
+    })),
     followupIds,
   }
 }
@@ -276,6 +291,43 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
     })
   }
 
+  function addCustomFactor(kind) {
+    setForm((current) => ({ ...current, customFactors: [...current.customFactors, { kind, label: '', evidenceNote: '' }] }))
+  }
+
+  function updateCustomFactor(index, field, value) {
+    setForm((current) => ({
+      ...current,
+      customFactors: current.customFactors.map((factor, factorIndex) => (factorIndex === index ? { ...factor, [field]: value } : factor)),
+    }))
+  }
+
+  function removeCustomFactor(index) {
+    setForm((current) => ({ ...current, customFactors: current.customFactors.filter((_, factorIndex) => factorIndex !== index) }))
+  }
+
+  function addCustomSanction() {
+    setForm((current) => {
+      const next = { ...current, customSanctions: [...current.customSanctions, { label: '', severity: '' }] }
+      // Sanksi tambahan juga sanksi terpilih → R04 otomatis tercentang.
+      if (current.outcome === 'TERBUKTI' && !current.followupIds.includes(SANCTION_FOLLOWUP_ID)) {
+        next.followupIds = [...current.followupIds, SANCTION_FOLLOWUP_ID]
+      }
+      return next
+    })
+  }
+
+  function updateCustomSanction(index, field, value) {
+    setForm((current) => ({
+      ...current,
+      customSanctions: current.customSanctions.map((sanction, sanctionIndex) => (sanctionIndex === index ? { ...sanction, [field]: value } : sanction)),
+    }))
+  }
+
+  function removeCustomSanction(index) {
+    setForm((current) => ({ ...current, customSanctions: current.customSanctions.filter((_, sanctionIndex) => sanctionIndex !== index) }))
+  }
+
   function toggleViolation(field, id, checked) {
     setForm((current) => ({
       ...current,
@@ -299,12 +351,13 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
 
   function toggleFollowup(id, checked) {
     // Uncheck R04 saat ada sanksi terpilih → konfirmasi lalu kosongkan sanksi.
-    if (id === SANCTION_FOLLOWUP_ID && !checked && form.sanctionIds.length > 0) {
+    if (id === SANCTION_FOLLOWUP_ID && !checked && (form.sanctionIds.length > 0 || form.customSanctions.length > 0)) {
       if (!window.confirm('Menghapus rekomendasi "Sanksi administratif" akan mengosongkan sanksi yang dipilih. Lanjutkan?')) return
       setForm((current) => ({
         ...current,
         followupIds: current.followupIds.filter((item) => item !== id),
         sanctionIds: [],
+        customSanctions: [],
       }))
       return
     }
@@ -354,12 +407,33 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
       if (form.track === 'PPKPT' && form.violationIds.length === 0) return 'Pilih minimal satu unsur pelanggaran PPKPT.'
       if (form.track === 'KODE_ETIK' && form.ethicsViolationIds.length === 0) return 'Pilih minimal satu unsur pelanggaran Kode Etik.'
     }
+    if (number === 4) {
+      const labels = []
+      for (const factor of form.customFactors) {
+        const label = factor.label.trim()
+        if (!label) return 'Lengkapi nama faktor tambahan atau hapus baris yang kosong.'
+        const key = `${factor.kind}:${label}`
+        if (labels.includes(key)) return 'Faktor tambahan tidak boleh duplikat.'
+        labels.push(key)
+      }
+      if (['MITIGATING', 'AGGRAVATING'].some((kind) => form.customFactors.filter((factor) => factor.kind === kind).length > MAX_CUSTOM_FACTORS_PER_KIND)) {
+        return `Maksimal ${MAX_CUSTOM_FACTORS_PER_KIND} faktor tambahan per jenis.`
+      }
+    }
     if (number === 5) {
       if (form.outcome === 'TERBUKTI') {
         if (!form.followupIds.includes(SANCTION_FOLLOWUP_ID)) {
           return 'Centang rekomendasi "Sanksi administratif" untuk terlapor yang terbukti.'
         }
-        if (form.sanctionIds.length === 0) return 'Pilih minimal satu sanksi.'
+        if (form.sanctionIds.length === 0 && form.customSanctions.length === 0) return 'Pilih minimal satu sanksi.'
+        if (form.customSanctions.length > MAX_CUSTOM_SANCTIONS) return `Maksimal ${MAX_CUSTOM_SANCTIONS} sanksi tambahan.`
+        const labels = []
+        for (const sanction of form.customSanctions) {
+          const label = sanction.label.trim()
+          if (!label) return 'Lengkapi nama sanksi tambahan atau hapus baris yang kosong.'
+          if (labels.includes(label)) return 'Sanksi tambahan tidak boleh duplikat.'
+          labels.push(label)
+        }
       } else if (form.followupIds.length === 0) {
         return 'Pilih minimal satu rekomendasi Satgas.'
       }
@@ -404,6 +478,15 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
       deliberation_note: form.deliberationNote,
       master_version_id: legalBases[0]?.versionId || form.masterVersionId || '',
       factors: Object.entries(form.factors).map(([factor_id, evidence_note]) => ({ factor_id, evidence_note })),
+      custom_factors: form.customFactors.map((factor) => ({
+        kind: factor.kind,
+        label: factor.label.trim(),
+        evidence_note: factor.evidenceNote.trim(),
+      })),
+      custom_sanctions: form.outcome === 'TIDAK_TERBUKTI' ? [] : form.customSanctions.map((sanction) => ({
+        label: sanction.label.trim(),
+        severity: sanction.severity || '',
+      })),
       followup_ids: form.followupIds,
     }
     setBusy(true)
@@ -452,6 +535,10 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
   const selectedSanctions = sanctionsCatalog.filter((item) => form.sanctionIds.includes(item.id))
   const mismatchedSanctions = selectedSanctions.filter((item) => actorRole && item.actor_role !== actorRole)
   const sanctionRoleWarning = mismatchedSanctions.length > 0
+  const selectedSanctionSummary = [
+    ...selectedSanctions.map((item) => item.id),
+    ...form.customSanctions.filter((item) => item.label.trim()).map((item) => `${item.label.trim()} (tambahan)`),
+  ]
   const allowedFollowupIds = TERLAPOR_FOLLOWUP_IDS_BY_OUTCOME[form.outcome] || []
   const visibleFollowups = followupsCatalog.filter((followup) => allowedFollowupIds.includes(followup.id))
   const analyzedCount = terlapor.filter((item) => analyses.some((analysis) => String(analysis.partyId) === partyIdOf(item))).length
@@ -514,7 +601,7 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
         <Select label="Hasil analisis *" id="analysis-outcome" value={form.outcome} onChange={(event) => {
           const outcome = event.target.value
           // R24: terlapor terbukti otomatis memakai R04; tidak terbukti memilih R01–R03.
-          updateForm({ outcome, sanctionIds: [], followupIds: outcome === 'TERBUKTI' ? [SANCTION_FOLLOWUP_ID] : [] })
+          updateForm({ outcome, sanctionIds: [], customSanctions: [], followupIds: outcome === 'TERBUKTI' ? [SANCTION_FOLLOWUP_ID] : [] })
         }}>
           <option value="">Pilih hasil</option>
           <option value="TERBUKTI">Terbukti</option>
@@ -522,7 +609,7 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
         </Select>
         <Select label="Jalur *" id="analysis-track" value={form.track} onChange={(event) => {
           const track = event.target.value
-          updateForm({ track, violationIds: [], ethicsViolationIds: [], sanctionIds: [], masterVersionId: '' })
+          updateForm({ track, violationIds: [], ethicsViolationIds: [], sanctionIds: [], customSanctions: [], masterVersionId: '' })
         }}>
           <option value="PPKPT">PPKPT</option>
           <option value="KODE_ETIK">Kode Etik</option>
@@ -571,21 +658,43 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
     </div>}
 
     {step === 4 && <div className="case-tab-stack">
-      {[{ title: 'Faktor meringankan', items: mitigating }, { title: 'Faktor memberatkan', items: aggravating }].map((group) => <div key={group.title}>
-        <h3>{group.title}</h3>
-        {group.items.length === 0 && <p className="muted-copy">Tidak ada faktor.</p>}
-        {group.items.map((factor) => {
-          const checked = Object.prototype.hasOwnProperty.call(form.factors, factor.id)
-          return <div key={factor.id} style={{ marginBottom: 10 }}>
-            <Checkbox
-              id={`factor-${factor.id}`}
-              label={`${factor.label || factor.id}${factor.clause?.locator ? ` (Pasal ${factor.clause.locator})` : ''}`}
-              checked={checked}
-              onChange={(event) => toggleFactor(factor.id, event.target.checked)}
-            />
+      {[
+        { title: 'Faktor meringankan', kind: 'MITIGATING', items: mitigating },
+        { title: 'Faktor memberatkan', kind: 'AGGRAVATING', items: aggravating },
+      ].map((group) => {
+        const customItems = form.customFactors
+          .map((factor, index) => ({ factor, index }))
+          .filter(({ factor }) => factor.kind === group.kind)
+        return <section key={group.kind}>
+          <h3>{group.title}</h3>
+          {group.items.length === 0 && <p className="muted-copy">Tidak ada faktor.</p>}
+          {group.items.map((factor) => {
+            const checked = Object.prototype.hasOwnProperty.call(form.factors, factor.id)
+            return <div key={factor.id} style={{ marginBottom: 10 }}>
+              <Checkbox
+                id={`factor-${factor.id}`}
+                label={`${factor.label || factor.id}${factor.clause?.locator ? ` (Pasal ${factor.clause.locator})` : ''}`}
+                checked={checked}
+                onChange={(event) => toggleFactor(factor.id, event.target.checked)}
+              />
+            </div>
+          })}
+          {customItems.length > 0 && <div style={{ marginTop: 12 }}>
+            <p className="muted-copy" style={{ marginBottom: 6 }}>Faktor tambahan (teks bebas):</p>
+            {customItems.map(({ factor, index }) => <div key={index} style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 12, marginBottom: 10 }}>
+              <Input label={`Nama faktor tambahan ${index + 1}`} value={factor.label} maxLength={200} onChange={(event) => updateCustomFactor(index, 'label', event.target.value)} />
+              <div style={{ marginTop: 8 }}>
+                <Textarea label="Bukti / catatan (opsional)" value={factor.evidenceNote} onChange={(event) => updateCustomFactor(index, 'evidenceNote', event.target.value)} />
+              </div>
+              <Button variant="outline" type="button" style={{ minHeight: 36, padding: '6px 10px', marginTop: 8 }} onClick={() => removeCustomFactor(index)}>Hapus faktor</Button>
+            </div>)}
+          </div>}
+          <div style={{ marginTop: 8 }}>
+            <Button variant="outline" type="button" disabled={customItems.length >= MAX_CUSTOM_FACTORS_PER_KIND} onClick={() => addCustomFactor(group.kind)}>+ Tambah faktor lain (teks bebas)</Button>
+            <span className="muted-copy" style={{ marginLeft: 8 }}>{customItems.length}/{MAX_CUSTOM_FACTORS_PER_KIND}</span>
           </div>
-        })}
-      </div>)}
+        </section>
+      })}
     </div>}
 
     {step === 5 && <div>
@@ -639,8 +748,30 @@ export default function AnalysisWizard({ caseData, canEdit, onAction, onComplete
                 </div>)}
               </section>)}
             </div>
-            {form.sanctionIds.length === 0 && <p className="muted-copy" style={{ marginTop: 8 }}>Pilih minimal satu sanksi.</p>}
-            {form.sanctionIds.length > 0 && <p className="muted-copy" style={{ marginTop: 8 }}>Sanksi terpilih: {selectedSanctions.map((item) => item.id).join(', ')}</p>}
+            {selectedSanctionSummary.length === 0 && <p className="muted-copy" style={{ marginTop: 8 }}>Pilih minimal satu sanksi.</p>}
+            {selectedSanctionSummary.length > 0 && <p className="muted-copy" style={{ marginTop: 8 }}>Sanksi terpilih: {selectedSanctionSummary.join(', ')}</p>}
+            <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+              <div className="case-section-heading" style={{ marginBottom: 8 }}>
+                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>Sanksi tambahan (teks bebas)</h3>
+                <span className="muted-copy">{form.customSanctions.length}/{MAX_CUSTOM_SANCTIONS}</span>
+              </div>
+              {form.customSanctions.map((sanction, index) => <div key={index} style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap', marginBottom: 10 }}>
+                <div style={{ flex: '1 1 240px' }}>
+                  <Input label={`Nama sanksi tambahan ${index + 1}`} value={sanction.label} maxLength={200} onChange={(event) => updateCustomSanction(index, 'label', event.target.value)} />
+                </div>
+                <div style={{ flex: '0 1 180px' }}>
+                  <Select label="Tingkat (opsional)" id={`analysis-custom-sanction-level-${index}`} value={sanction.severity} onChange={(event) => updateCustomSanction(index, 'severity', event.target.value)}>
+                    <option value="">Tanpa tingkat</option>
+                    <option value="RINGAN">Ringan</option>
+                    <option value="SEDANG">Sedang</option>
+                    <option value="BERAT">Berat</option>
+                  </Select>
+                </div>
+                <Button variant="outline" type="button" style={{ minHeight: 44, padding: '8px 12px' }} onClick={() => removeCustomSanction(index)}>Hapus</Button>
+              </div>)}
+              <Button variant="outline" type="button" disabled={form.customSanctions.length >= MAX_CUSTOM_SANCTIONS} onClick={addCustomSanction}>+ Tambah sanksi lain (teks bebas)</Button>
+              <p className="muted-copy" style={{ marginTop: 8 }}>Sanksi tambahan di luar master regulasi, tidak terikat kelompok role terlapor. Tingkat kosong berarti tidak dihitung pada distribusi tingkat sanksi dashboard.</p>
+            </div>
           </div>}
         </div>
       })}

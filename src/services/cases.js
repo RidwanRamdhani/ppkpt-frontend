@@ -166,6 +166,21 @@ function normalizeAnalysis(item = {}) {
   const rawSanctionIds = item.sanction_ids || item.sanctionIds || (item.sanction_id ? [item.sanction_id] : item.sanctionId ? [item.sanctionId] : sanctions.map((sanction) => sanction.id))
   const sanctionIds = Array.from(new Set(rawSanctionIds.filter(Boolean)))
   const primarySanction = sanctions[0] || item.sanction || null
+  const customFactors = (item.custom_factors || item.customFactors || []).map((factor) => ({
+    ...factor,
+    id: factor.id != null ? String(factor.id) : '',
+    kind: factor.kind || '',
+    label: factor.label || '',
+    evidenceNote: factor.evidence_note || factor.evidenceNote || '',
+    custom: true,
+  }))
+  const customSanctions = (item.custom_sanctions || item.customSanctions || []).map((sanction) => ({
+    ...sanction,
+    id: sanction.id != null ? String(sanction.id) : '',
+    label: sanction.label || '',
+    severity: sanction.severity || sanction.level || '',
+    custom: true,
+  }))
   return {
     ...item,
     id: item.id != null ? String(item.id) : '',
@@ -191,6 +206,8 @@ function normalizeAnalysis(item = {}) {
     reviewStatus: item.review_status || item.reviewStatus || item.legal_basis?.review_status || '',
     legalBasis: item.legal_basis || item.legalBasis || null,
     factors,
+    customFactors,
+    customSanctions,
     followups,
     followupIds,
     createdBy: item.created_by || item.createdBy || null,
@@ -919,6 +936,20 @@ function mockAnalysisView(payload, existing) {
       clause: definition?.clause || null,
     }
   })
+  const customFactors = (payload.custom_factors ?? payload.customFactors ?? []).map((factor, index) => ({
+    id: String(index + 1),
+    kind: factor.kind || 'MITIGATING',
+    label: String(factor.label || '').trim(),
+    evidence_note: String(factor.evidence_note ?? factor.evidenceNote ?? '').trim(),
+    evidenceNote: String(factor.evidence_note ?? factor.evidenceNote ?? '').trim(),
+    custom: true,
+  })).filter((factor) => factor.label)
+  const customSanctions = (payload.custom_sanctions ?? payload.customSanctions ?? []).map((sanction, index) => ({
+    id: String(index + 1),
+    label: String(sanction.label || '').trim(),
+    severity: sanction.severity || '',
+    custom: true,
+  })).filter((sanction) => sanction.label)
   const followupIds = payload.followup_ids ?? payload.followupIds ?? []
   const followups = followupIds.map((id) => {
     const definition = FALLBACK_FOLLOWUPS.find((item) => item.id === id)
@@ -953,6 +984,8 @@ function mockAnalysisView(payload, existing) {
     review_status: legalBasis?.review_status || 'PENDING_LEGAL_APPROVAL',
     legal_basis: legalBasis,
     factors,
+    custom_factors: customFactors,
+    custom_sanctions: customSanctions,
     followups,
     followup_ids: followupIds,
     created_by: { id: 1, name: 'Satgas A' },
@@ -1020,6 +1053,15 @@ export async function saveAnalysis(caseId, payload) {
         factor_id: factor.factor_id ?? factor.factorId ?? factor.id,
         evidence_note: factor.evidence_note ?? factor.evidenceNote ?? '',
       })),
+      custom_factors: (payload.custom_factors ?? payload.customFactors ?? []).map((factor) => ({
+        kind: factor.kind,
+        label: String(factor.label || '').trim(),
+        evidence_note: String(factor.evidence_note ?? factor.evidenceNote ?? '').trim(),
+      })).filter((factor) => factor.label),
+      custom_sanctions: (payload.custom_sanctions ?? payload.customSanctions ?? []).map((sanction) => ({
+        label: String(sanction.label || '').trim(),
+        severity: sanction.severity || '',
+      })).filter((sanction) => sanction.label),
       followup_ids: payload.followup_ids ?? payload.followupIds ?? [],
     }) })
     return normalizeAnalysis(view)
