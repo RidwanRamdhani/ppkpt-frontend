@@ -220,6 +220,7 @@ button, a, input, select, textarea { outline-offset: 3px; }
 .deadline-cell--near { background: #fef3c7; color: #854d0e; }
 .deadline-cell--overdue { background: #fee2e2; color: #991b1b; }
 .case-urgent-badge { display: inline-block; margin-left: 6px; border-radius: 999px; padding: 2px 8px; background: #fee2e2; color: #991b1b; font-size: 11px; font-weight: 700; }
+.case-duplicate-badge { display: inline-block; border-radius: 999px; padding: 2px 8px; background: #fef3c7; color: #92400e; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .verification-badge { border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 700; }
 .verification-badge--pending { background: #fef3c7; color: #854d0e; }
 .verification-badge--waiting { background: #fee2e2; color: #991b1b; }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import CaseProgress from '../../components/ui/CaseProgress'
+import DuplicateBadge from '../../components/ui/DuplicateBadge'
 import StatusBadge from '../../components/ui/StatusBadge'
 import AssignmentLetterCard from './AssignmentLetterCard'
 import CaseConclusionTab from './CaseConclusionTab'
@@ -180,6 +181,7 @@ export default function CaseDetailPage() {
         <Link to="/satgas/kasus" className="case-back-link">‹ Kembali ke daftar kasus</Link>
         <h1>Kasus {caseData.caseNumber}</h1>
         <p>{caseData.violationType} · {caseData.channel} · dilaporkan {caseData.createdAt}</p>
+        {caseData.possibleDuplicateOf && <DuplicateBadge caseNumber={caseData.possibleDuplicateOf} style={{ marginTop: 8 }} />}
       </div>
       <div className="case-detail-assignee"><StatusBadge status={caseData.status} /><span>{assigneeName(caseData.assignedTo) || 'Belum ditugaskan'}</span></div>
     </header>

@@ -239,6 +239,7 @@ function normalizeListItem(item) {
     channel: channelLabels[item.channel] || item.channel,
     assignedTo: memberName(item.assigned_to) || null,
     caseCondition: item.case_condition || null,
+    possibleDuplicateOf: item.possible_duplicate_of || null,
     deadline: item.deadline || null,
     daysLeft: item.deadline?.days_left ?? null,
     createdAt: displayDate(item.created_at),
@@ -325,6 +326,7 @@ function normalizeDetail(detail) {
     createdAt: displayDate(detail.created_at),
     daysLeft: detail.deadline?.days_left ?? null,
     caseCondition: detail.case_condition || 'TIDAK_DARURAT',
+    possibleDuplicateOf: detail.possible_duplicate_of || null,
     reporter: {
       ...reporter,
       gender: genderLabels[reporter.gender] || reporter.gender,
