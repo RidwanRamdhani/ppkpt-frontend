@@ -836,7 +836,7 @@ export async function addExaminationSession(id, payload) {
   })
 }
 
-export async function addCaseEvidence(id, formData, category = 'BUKTI') {
+export async function addCaseEvidence(id, formData, category = 'LAMPIRAN') {
   if (!useMock) {
     formData.append('category', category)
     return apiRequest(`/api/cases/${id}/evidences`, { method: 'POST', body: formData })

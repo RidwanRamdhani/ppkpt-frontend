@@ -55,7 +55,7 @@ export default function CaseEvidenceTab({ caseData, canEdit, onAction }) {
       await onAction(async () => {
         const formData = new FormData()
         files.forEach((file) => formData.append('evidences', file))
-        await addCaseEvidence(caseData.id, formData, 'BUKTI')
+        await addCaseEvidence(caseData.id, formData, 'LAMPIRAN')
         setFiles([])
       }, 'Bukti berhasil ditambahkan.')
     } finally { setBusy(false) }
