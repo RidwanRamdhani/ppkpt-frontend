@@ -1,6 +1,6 @@
 import { apiRequest } from './apiClient'
 import { mockResponse } from './mock'
-const useMock = import.meta.env.VITE_USE_MOCK !== 'false'
+const useMock = import.meta.env.VITE_USE_MOCK === 'true'
 const monthLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const statusLabels = {
   DILAPORKAN: 'Dilaporkan',

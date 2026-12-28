@@ -3,7 +3,7 @@ import { mockResponse } from './mock'
 import { REVIEW_RESULT_LABELS, recommendationLabels, severityLabels } from '../constants/options'
 import { FALLBACK_ETHICS, FALLBACK_FACTORS, FALLBACK_FOLLOWUPS, FALLBACK_SANCTIONS, FALLBACK_VIOLATIONS } from './master'
 
-const useMock = import.meta.env.VITE_USE_MOCK !== 'false'
+const useMock = import.meta.env.VITE_USE_MOCK === 'true'
 const violenceLabels = {
   FISIK: 'Fisik',
   PSIKIS: 'Psikis',

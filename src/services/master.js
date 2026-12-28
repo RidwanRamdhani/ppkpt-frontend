@@ -1,7 +1,7 @@
 import { apiRequest } from './apiClient'
 import { mockResponse } from './mock'
 
-const useMock = import.meta.env.VITE_USE_MOCK !== 'false'
+const useMock = import.meta.env.VITE_USE_MOCK === 'true'
 
 // Cadangan saat mode mock atau katalog gagal dimuat. ID mengikuti
 // ppkpt_master.violations (R15); label/deskripsi sama dengan master.
