@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 const SCRIPT_ID = 'cf-turnstile-script'
 const SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
@@ -54,13 +54,30 @@ export default function TurnstileWidget({
   const containerRef = useRef(null)
   const widgetIdRef = useRef(null)
   const callbacksRef = useRef({ onToken, onExpire })
+  const [widgetSize, setWidgetSize] = useState(null)
 
   useEffect(() => {
     callbacksRef.current = { onToken, onExpire }
   }, [onToken, onExpire])
 
+  // Ukuran normal Turnstile 300px. Jika ruang container lebih sempit (layar
+  // mobile kecil), pakai varian compact agar tidak meluber keluar kartu.
+  useLayoutEffect(() => {
+    const el = containerRef.current
+    if (!el || !siteKey) return undefined
+    const measure = () => {
+      const narrow = el.clientWidth > 0 && el.clientWidth < 300
+      setWidgetSize(narrow ? 'compact' : 'normal')
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [siteKey])
+
   useEffect(() => {
-    if (!siteKey) return undefined
+    if (!siteKey || !widgetSize) return undefined
 
     let disposed = false
     loadTurnstile()
@@ -70,6 +87,7 @@ export default function TurnstileWidget({
           sitekey: siteKey,
           theme,
           language: 'id',
+          size: widgetSize,
           callback: (token) => callbacksRef.current.onToken?.(token),
           'expired-callback': () => callbacksRef.current.onExpire?.(),
           'error-callback': () => callbacksRef.current.onExpire?.(),
@@ -89,7 +107,7 @@ export default function TurnstileWidget({
         }
       }
     }
-  }, [siteKey, theme])
+  }, [siteKey, theme, widgetSize])
 
   useEffect(() => {
     if (widgetIdRef.current == null || !window.turnstile) return
@@ -101,5 +119,5 @@ export default function TurnstileWidget({
   }, [resetSignal])
 
   if (!siteKey) return null
-  return <div ref={containerRef} style={{ margin: '16px 0', minHeight: 65 }} />
+  return <div ref={containerRef} className="turnstile-slot" />
 }

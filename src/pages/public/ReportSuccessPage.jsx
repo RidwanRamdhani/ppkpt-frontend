@@ -8,14 +8,14 @@ export default function ReportSuccessPage() {
   const pin = state?.pin
   async function copy() { await navigator.clipboard?.writeText(`Kode tiket: ${caseNumber}\nPIN: ${pin}`) }
   if (!caseNumber || !pin) {
-    return <section className="card" style={{ maxWidth: 620, margin: '70px auto', padding: 32, textAlign: 'center' }}>
-      <h1 style={{ fontSize: 28, margin: '0 0 12px' }}>Informasi laporan tidak tersedia</h1>
-      <p style={{ color: 'var(--muted)' }}>Kirim laporan terlebih dahulu untuk mendapatkan kode tiket dan PIN.</p>
-      <div style={{ display: 'flex', justifyContent: 'center', gap: 12, marginTop: 24 }}>
+    return <section className="card success-empty">
+      <h1 className="success-title">Informasi laporan tidak tersedia</h1>
+      <p className="success-copy">Kirim laporan terlebih dahulu untuk mendapatkan kode tiket dan PIN.</p>
+      <div className="success-actions">
         <Link to="/lapor" className="btn btn-primary" style={{ textDecoration: 'none' }}>Buat Laporan</Link>
         <Link to="/cek-status" className="btn btn-outline" style={{ textDecoration: 'none' }}>Cek Status</Link>
       </div>
     </section>
   }
-  return <section style={{ maxWidth: 620, margin: '0 auto', padding: '70px 24px' }}><div className="card" style={{ padding: 32, textAlign: 'center' }}><h1 style={{ fontSize: 28, margin: '0 0 12px' }}>Laporan berhasil dikirim</h1><p style={{ color: 'var(--muted)', marginBottom: 24 }}>Simpan kode tiket dan PIN berikut. Keduanya dikirim ke email Anda.</p><div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}><div className="card" style={{ padding: 16 }}><small>kode tiket</small><div style={{ fontSize: 30, letterSpacing: 5, fontWeight: 800 }}>{caseNumber}</div></div><div className="card" style={{ padding: 16 }}><small>PIN</small><div style={{ fontSize: 30, letterSpacing: 5, fontWeight: 800 }}>{pin}</div></div></div><div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginTop: 24 }}><Button variant="outline" onClick={copy}>Salin kode dan PIN</Button><Button onClick={() => navigate('/cek-status')}>Cek Status Laporan</Button></div></div></section>
+  return <section className="success-page"><div className="card success-card"><h1 className="success-title">Laporan berhasil dikirim</h1><p className="success-copy">Simpan kode tiket dan PIN berikut. Keduanya dikirim ke email Anda.</p><div className="success-codes"><div className="card success-code"><small>Kode tiket</small><div className="success-code-value">{caseNumber}</div></div><div className="card success-code"><small>PIN</small><div className="success-code-value">{pin}</div></div></div><div className="success-actions"><Button variant="outline" onClick={copy}>Salin kode dan PIN</Button><Button onClick={() => navigate('/cek-status')}>Cek Status Laporan</Button></div></div></section>
 }

@@ -42,7 +42,7 @@ export default function FileUpload({ label = 'Unggah bukti', files = [], onChang
 
   return <div>
     <div
-      className="card"
+      className="card file-dropzone"
       style={{ borderStyle: 'dashed', borderRadius: 8, padding: 20, textAlign: 'center', borderColor: dragActive ? 'var(--accent)' : undefined }}
       onDragEnter={handleDragOver}
       onDragOver={handleDragOver}
@@ -50,11 +50,11 @@ export default function FileUpload({ label = 'Unggah bukti', files = [], onChang
       onDrop={handleDrop}
     >
       <div style={{ color: 'var(--muted)', marginBottom: 10 }}>{label} · PDF, JPG, PNG, maksimal 10 MB per berkas</div>
-      <input id={inputId} type="file" accept={accept} multiple disabled={disabled} onChange={handleFiles} />
+      <input id={inputId} className="file-input" type="file" accept={accept} multiple disabled={disabled} onChange={handleFiles} />
       <label htmlFor={inputId} className="btn btn-outline" style={{ margin: '10px auto 0', cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? .6 : 1 }}>Pilih berkas</label>
       <div style={{ color: 'var(--muted)', fontSize: 12, marginTop: 8 }}>atau seret berkas ke area ini</div>
     </div>
     {(error || validationError) && <div className="error-text" role="alert">{error || validationError}</div>}
-    <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>{files.map((file, index) => <div key={`${file.name}-${index}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#fff', border: '1px solid var(--border)', borderRadius: 8, padding: '8px 12px' }}><span>{file.name}</span><button type="button" className="btn btn-outline" style={{ minHeight: 36, padding: '6px 10px' }} disabled={disabled} onClick={() => onChange(files.filter((_, i) => i !== index))}>Hapus</button></div>)}</div>
+    <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>{files.map((file, index) => <div key={`${file.name}-${index}`} className="file-row"><span className="file-row-name">{file.name}</span><button type="button" className="btn btn-outline" style={{ minHeight: 36, padding: '6px 10px' }} disabled={disabled} onClick={() => onChange(files.filter((_, i) => i !== index))}>Hapus</button></div>)}</div>
   </div>
 }

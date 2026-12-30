@@ -138,7 +138,7 @@ export default function ManualEntryPage() {
   const grid = 'report-grid'
   const identityStatuses = ['Mahasiswa', 'Dosen', 'Tenaga kependidikan', 'Lainnya']
 
-  if (result) return <section style={{ maxWidth: 720, margin: '32px auto' }}><div className="card" style={{ padding: 32, textAlign: 'center' }}><h1 style={{ fontSize: 28, margin: '0 0 12px' }}>Laporan manual tersimpan</h1><p style={{ color: 'var(--muted)' }}>Berikan kode tiket dan PIN ini kepada pelapor agar dapat memantau status.</p><div className="manual-result-codes"><div className="card" style={{ padding: 16 }}><span style={{ color: 'var(--muted)' }}>Kode tiket</span><strong>{result.caseNumber}</strong></div><div className="card" style={{ padding: 16 }}><span style={{ color: 'var(--muted)' }}>PIN</span><strong>{result.pin}</strong></div></div><div style={{ display: 'flex', justifyContent: 'center', gap: 12, marginTop: 20, flexWrap: 'wrap' }}><Button variant="outline" onClick={reset}>Input laporan lain</Button><Link className="btn btn-primary" to="/satgas/kasus" style={{ textDecoration: 'none' }}>Kembali ke daftar kasus</Link></div></div></section>
+  if (result) return <section style={{ maxWidth: 720, margin: '32px auto' }}><div className="card" style={{ padding: 'clamp(20px, 5vw, 32px)', textAlign: 'center' }}><h1 style={{ fontSize: 28, margin: '0 0 12px' }}>Laporan manual tersimpan</h1><p style={{ color: 'var(--muted)' }}>Berikan kode tiket dan PIN ini kepada pelapor agar dapat memantau status.</p><div className="manual-result-codes"><div className="card" style={{ padding: 16 }}><span style={{ color: 'var(--muted)' }}>Kode tiket</span><strong>{result.caseNumber}</strong></div><div className="card" style={{ padding: 16 }}><span style={{ color: 'var(--muted)' }}>PIN</span><strong>{result.pin}</strong></div></div><div style={{ display: 'flex', justifyContent: 'center', gap: 12, marginTop: 20, flexWrap: 'wrap' }}><Button variant="outline" onClick={reset}>Input laporan lain</Button><Link className="btn btn-primary" to="/satgas/kasus" style={{ textDecoration: 'none' }}>Kembali ke daftar kasus</Link></div></div></section>
 
   return <div style={{ display: 'grid', gap: 18 }}>
     <header><h1 style={{ fontSize: 28, margin: 0 }}>Input Manual</h1><p style={{ color: 'var(--muted)', marginTop: 4 }}>Untuk laporan yang masuk lewat hotline, tatap muka, atau rujukan unit.</p></header>
@@ -161,7 +161,7 @@ export default function ManualEntryPage() {
 
         <div style={{ marginTop: 16 }}><Textarea label="Catatan petugas" id="officer-note" value={form.officerNote} onChange={(e) => update('officerNote', e.target.value)} /></div><Checkbox label="Saya yang menangani kasus ini" checked={form.assignToMe} onChange={(e) => update('assignToMe', e.target.checked)} />{errors.submit && <div className="error-text" role="alert">{errors.submit}</div>}</section>
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}><Link to="/satgas/kasus" className="btn btn-outline" style={{ textDecoration: 'none' }}>Batal</Link><Button type="submit" disabled={loading}>{loading ? 'Menyimpan...' : 'Simpan laporan'}</Button></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 12 }}><Link to="/satgas/kasus" className="btn btn-outline" style={{ textDecoration: 'none' }}>Batal</Link><Button type="submit" disabled={loading}>{loading ? 'Menyimpan...' : 'Simpan laporan'}</Button></div>
     </form>
   </div>
 }
